@@ -2,89 +2,72 @@ require("dotenv").config();
 const axios = require("axios");
 const moment = require("moment");
 
-const MPESA_ENV = process.env.MPESA_ENV || "sandbox"; // "sandbox" or "production"
-const MPESA_BASE_URL = MPESA_ENV === "sandbox" ? "https://sandbox.safaricom.co.ke" : "https://api.safaricom.co.ke";
+const options = { timeout: 10000, maxRedirects: 0 };
 
-// ✅ Check if M-Pesa is enabled (for development, can be disabled)
-const MPESA_ENABLED = process.env.MPESA_ENABLED !== "false";
-
-if (MPESA_ENABLED) {
-    const REQUIRED_ENV_VARS = [
-        "MPESA_CONSUMER_KEY",
-        "MPESA_CONSUMER_SECRET",
-        "MPESA_SHORTCODE",
-        "MPESA_PASSKEY",
-        "MPESA_CALLBACK_URL"
-    ];
-
-    for (const varName of REQUIRED_ENV_VARS) {
-        if (!process.env[varName] || process.env[varName] === "your_consumer_key_here" || process.env[varName] === "your_consumer_secret_here" || process.env[varName] === "your_passkey_here") {
-            console.warn(`⚠️  Missing or placeholder value for: ${varName}`);
-            console.warn(`⚠️  M-Pesa will run in MOCK mode. Set MPESA_ENABLED=false to disable this warning.`);
-        }
-    }
+function provider() {
+  const env = process.env.MPESA_ENV || "sandbox";
+  if (process.env.MPESA_ENABLED !== "true" || !["sandbox", "production"].includes(env)) return null;
+  const { MPESA_CONSUMER_KEY: key, MPESA_CONSUMER_SECRET: secret,
+    MPESA_SHORTCODE: shortCode, MPESA_PASSKEY: passKey } = process.env;
+  if (!key || !secret || !shortCode || !passKey) return null;
+  return { key, secret, shortCode, passKey,
+    base: env === "sandbox" ? "https://sandbox.safaricom.co.ke" : "https://api.safaricom.co.ke" };
 }
 
-// ✅ Get access token
-const getAccessToken = async () => {
-    const auth = Buffer.from(`${process.env.MPESA_CONSUMER_KEY}:${process.env.MPESA_CONSUMER_SECRET}`).toString("base64");
+async function providerRequest(path, body) {
+  const config = provider();
+  if (!config) return null;
+  try {
+    const auth = Buffer.from(config.key + ":" + config.secret).toString("base64");
+    const { data } = await axios.get(config.base + "/oauth/v1/generate?grant_type=client_credentials",
+      { ...options, headers: { Authorization: "Basic " + auth } });
+    if (typeof data?.access_token !== "string" || !data.access_token) return null;
+    const Timestamp = moment().format("YYYYMMDDHHmmss");
+    const Password = Buffer.from(config.shortCode + config.passKey + Timestamp).toString("base64");
+    const response = await axios.post(config.base + path,
+      { BusinessShortCode: config.shortCode, Password, Timestamp, ...body(config) },
+      { ...options, headers: { Authorization: "Bearer " + data.access_token } });
+    return response.data || null;
+  } catch (_) {
+    // Do not log provider payloads, credentials, customer details, or exception objects.
+    return null;
+  }
+}
 
-    try {
-        const response = await axios.get(`${MPESA_BASE_URL}/oauth/v1/generate?grant_type=client_credentials`, {
-            headers: { Authorization: `Basic ${auth}` }
-        });
-        console.log("✅ MPesa Access Token Obtained Successfully");
-        return response.data.access_token;
-    } catch (error) {
-        console.error("❌ MPesa Auth Error:", error.response ? error.response.data : error.message);
-        return null;
-    }
-};
+function isCheckoutId(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
 
-// ✅ STK Push
-const stkPush = async (phone, amount, transactionId) => {
-    console.log(`📩 STK Push Request: Phone: ${phone}, Amount: ${amount}, TransactionID: ${transactionId}`);
+function callbackUrl() {
+  const callback = process.env.MPESA_CALLBACK_URL;
+  try {
+    const url = new URL(callback);
+    if (url.protocol !== "https:" || url.username || url.password || url.hash) return null;
+    return url.href;
+  } catch (_) { return null; }
+}
 
-    const accessToken = await getAccessToken();
-    if (!accessToken) {
-        console.error("❌ Failed to get MPesa access token. STK Push aborted.");
-        return null;
-    }
+async function stkPush(phone, amount, transactionId) {
+  const callback = callbackUrl();
+  if (!callback) return null;
+  const response = await providerRequest("/mpesa/stkpush/v1/processrequest", (config) => ({
+    TransactionType: "CustomerPayBillOnline",
+    Amount: amount, PartyA: phone, PartyB: config.shortCode, PhoneNumber: phone,
+    CallBackURL: callback, AccountReference: "WiFi Payment",
+    TransactionDesc: "WiFi Payment - " + transactionId
+  }));
+  return String(response?.ResponseCode) === "0" && isCheckoutId(response.CheckoutRequestID)
+    ? response : null;
+}
 
-    const timestamp = moment().format("YYYYMMDDHHmmss");
-    const password = Buffer.from(`${process.env.MPESA_SHORTCODE}${process.env.MPESA_PASSKEY}${timestamp}`).toString("base64");
+async function queryStkPayment(checkoutId) {
+  if (!isCheckoutId(checkoutId)) return null;
+  const response = await providerRequest("/mpesa/stkpushquery/v1/query", () => ({
+    CheckoutRequestID: checkoutId,
+  }));
+  if (response?.CheckoutRequestID !== checkoutId ||
+      String(response.ResponseCode) !== "0" || String(response.ResultCode) !== "0") return null;
+  return { checkoutId, amount: response.Amount };
+}
 
-    const payload = {
-        BusinessShortCode: process.env.MPESA_SHORTCODE,
-        Password: password,
-        Timestamp: timestamp,
-        TransactionType: "CustomerPayBillOnline",
-        Amount: amount,
-        PartyA: phone,
-        PartyB: process.env.MPESA_SHORTCODE,
-        PhoneNumber: phone,
-        CallBackURL: process.env.MPESA_CALLBACK_URL,
-        AccountReference: "WiFi Payment",
-        TransactionDesc: `WiFi Payment - ${transactionId}`
-    };
-
-    try {
-        console.log("📤 Sending STK Push...");
-        const response = await axios.post(`${MPESA_BASE_URL}/mpesa/stkpush/v1/processrequest`, payload, {
-            headers: { Authorization: `Bearer ${accessToken}` }
-        });
-
-        if (response.data.ResponseCode === "0") {
-            console.log("✅ STK Push Successful:", response.data);
-            return response.data;
-        } else {
-            console.error("❌ STK Push Failed:", response.data);
-            return null;
-        }
-    } catch (error) {
-        console.error("❌ MPesa STK Push Error:", error.response ? error.response.data : error.message);
-        return null;
-    }
-};
-
-module.exports = { stkPush };
+module.exports = { stkPush, queryStkPayment, isCheckoutId, isPaymentConfigured: () => provider() !== null && callbackUrl() !== null };
