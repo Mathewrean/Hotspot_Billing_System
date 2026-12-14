@@ -296,6 +296,76 @@ router.get("/system/logs", authMiddleware, async (req, res) => {
 // ============================
 // NETWORK
 // ============================
+const { createCollector } = require("../services/networkOperations");
+const { openAccounting } = require("../services/networkAccounting");
+const { RouterOSAPI } = require("../config/mikrotik");
+const { readFileSync } = require("node:fs");
+
+function readNetworkMapping(value) {
+  try {
+    const result = JSON.parse(value || "{}");
+    return result && typeof result === "object" && !Array.isArray(result) ? result : {};
+  } catch { return {}; }
+}
+
+const collectNetworkOverview = createCollector({
+  openClient() {
+    const { NETWORK_OPS_ENABLED, NETWORK_OPS_HOST, NETWORK_OPS_USER,
+      NETWORK_OPS_PASSWORD, NETWORK_OPS_CA_FILE } = process.env;
+    if (NETWORK_OPS_ENABLED !== "true" || !NETWORK_OPS_HOST ||
+        !NETWORK_OPS_USER || !NETWORK_OPS_PASSWORD) return null;
+    const tls = { rejectUnauthorized: true, servername: NETWORK_OPS_HOST };
+    if (NETWORK_OPS_CA_FILE) tls.ca = readFileSync(NETWORK_OPS_CA_FILE);
+    return new RouterOSAPI({
+      host: NETWORK_OPS_HOST, user: NETWORK_OPS_USER, password: NETWORK_OPS_PASSWORD,
+      port: 8729, timeout: 4, tls,
+    });
+  },
+  flags: {
+    apMacs: (process.env.NETWORK_OPS_AP_MACS || "").split(",").map((x) => x.trim()),
+    uplink: process.env.NETWORK_OPS_WAN_INTERFACE,
+    apInterfaces: readNetworkMapping(process.env.NETWORK_OPS_AP_INTERFACES),
+    apUplinks: readNetworkMapping(process.env.NETWORK_OPS_AP_UPLINKS),
+  },
+});
+
+router.get("/network/overview", authMiddleware, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const overview = await collectNetworkOverview();
+    if (!overview) return res.status(503).json({ success: false, error: "Router monitoring is unavailable or disabled." });
+    const data = { ...overview, nodes: overview.nodes.map((n) => ({ ...n })), warnings: [...overview.warnings] };
+    const file = process.env.NETWORK_OPS_ACCOUNTING_DB;
+    if (file) {
+      let ledger;
+      try {
+        ledger = openAccounting(file);
+        const endpoints = data.nodes.filter((n) => n.kind === "endpoint");
+        const addresses = endpoints.map((n) => n.label);
+        const now = new Date();
+        const payments = addresses.length ? await prisma.payment.findMany({
+          where: { status: "completed", expiresAt: { gt: now }, timePurchased: { lte: now },
+            macAddress: { in: addresses, mode: "insensitive" } },
+          select: { macAddress: true, transactionId: true },
+        }) : [];
+        for (const node of endpoints) {
+          const matching = payments.filter((p) => p.macAddress.toUpperCase() === node.label);
+          Object.assign(node, ledger.metrics(node.label, matching.length === 1 ? matching[0].transactionId : null));
+        }
+        data.warnings = data.warnings.filter((w) => !w.startsWith("Lifetime and paid"));
+        data.warnings.push("Lifetime totals cover imported accounting only. Current paid totals require an unambiguous, explicitly linked transaction.");
+      } catch {
+        data.warnings.push("The accounting ledger or payment lookup is unavailable.");
+      } finally {
+        if (ledger) ledger.close();
+      }
+    }
+    return res.json({ success: true, data });
+  } catch {
+    return res.status(503).json({ success: false, error: "Router monitoring is unavailable." });
+  }
+});
+
 router.get("/network/devices", authMiddleware, async (req, res) => {
   const resp = await getActiveDevices();
   if (!resp.success) return res.status(500).json({ success: false, error: resp.error });

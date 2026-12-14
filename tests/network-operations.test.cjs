@@ -1,0 +1,64 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { buildOverview, createCollector } = require("../services/networkOperations");
+const { openAccounting } = require("../services/networkAccounting");
+const endpoint = "02:00:00:00:00:02";
+const ap = "02:00:00:00:00:01";
+
+test("preserves directions, precision and observed AP association without guessing missing counters", () => {
+  const view = buildOverview({
+    sessions: [{ ".id": "*1", "mac-address": endpoint, "bytes-in": "9007199254740993", "bytes-out": "4" }],
+    neighbors: [{ "mac-address": ap, identity: "AP-1" }, { "mac-address": ap, identity: "duplicate" }],
+    wifi: [{ interface: "cap-1", "mac-address": endpoint }],
+    interfaces: [{name: "wan", "rx-byte": "80", "tx-byte": "20"}], uplink: "wan",
+    apMacs: [ap], apInterfaces: { "cap-1": ap },
+  });
+  assert.equal(view.nodes.length, 3);
+  assert.deepEqual(view.nodes.map(n => [n.kind, n.uploadBytes, n.downloadBytes]),
+    [["router", "20", "80"], ["ap", null, null], ["endpoint", "9007199254740993", "4"]]);
+  assert.deepEqual(view.links[1], { from: "infra:" + ap, to: "endpoint:" + endpoint, kind: "associated" });
+  assert.equal(view.nodes[2].paidTransactionUploadBytes, null);
+});
+
+test("downstream links are not inferred when the radio mapping is unknown", () => {
+  const view = buildOverview({ sessions: [{ ".id": "1", "mac-address": endpoint }], neighbors: [],
+    interfaces: [], wifi: [{ interface: "unknown", "mac-address": endpoint }] });
+  assert.equal(view.links[0].kind, "gateway");
+  assert.equal(view.nodes[1].sessionDownloadBytes, null);
+});
+
+test("concurrent reads share a connection and collect only approved read calls", async () => {
+  const calls = [];
+  let opened = 0, closed = 0;
+  const collect = createCollector({ flags: {}, openClient() {
+    opened++;
+    return { async connect() {}, async write(args) { calls.push(args[0]); return []; }, async close() { closed++; } };
+  } });
+  const [left, right] = await Promise.all([collect(), collect()]);
+  assert.equal(left, right);
+  assert.equal(await collect(), left);
+  assert.deepEqual(calls, ["/ip/hotspot/active/print", "/ip/neighbor/print", "/interface/print"]);
+  assert.equal(opened, 1);
+  assert.equal(closed, 1);
+});
+
+test("accounting survives reconnects and ignores duplicate or late counters without counting twice", () => {
+  const db = openAccounting(":memory:", { readOnly: false });
+  try {
+    const row = { collector: "nas-1", session: "aa-1", endpoint, payment: "order:1",
+      stamp: 1, upload: "9007199254740993", download: "5", closed: false };
+    assert.equal(db.record(row), true);
+    assert.equal(db.record(row), false);
+    assert.throws(() => db.record({ ...row, payment: "order:2", stamp: 2 }), /changed/);
+    assert.throws(() => db.record({ ...row, stamp: 2, upload: "10" }), /reset/);
+    assert.equal(db.record({ ...row, stamp: 2, download: "10", closed: true }), true);
+    assert.equal(db.record({ ...row, stamp: 3, download: "20" }), false);
+    assert.equal(db.record({ ...row, session: "aa-2", stamp: 3, upload: "7", download: "12" }), true);
+    assert.equal(db.record({ ...row, session: "aa-3", payment: null, stamp: 3, upload: "1", download: "1" }), true);
+    assert.deepEqual(db.metrics(endpoint, "order:1"), {
+      lifetimeUploadBytes: "9007199254741001", lifetimeDownloadBytes: "23",
+      paidTransactionUploadBytes: "9007199254741000", paidTransactionDownloadBytes: "22",
+    });
+    assert.equal(db.metrics(endpoint, undefined).paidTransactionUploadBytes, null);
+  } finally { db.close(); }
+});
