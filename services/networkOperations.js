@@ -1,6 +1,7 @@
 "use strict";
 
 const SOURCES = Object.freeze({
+  hosts: ["/ip/hotspot/host/print", "=.proplist=mac-address"],
   sessions: ["/ip/hotspot/active/print", "=.proplist=.id,mac-address,bytes-in,bytes-out"],
   neighbors: ["/ip/neighbor/print", "=.proplist=mac-address,identity,interface"],
   wifi: ["/interface/wifi/registration-table/print", "=.proplist=interface,mac-address"],
@@ -19,7 +20,7 @@ const label = (value, fallback) => typeof value === "string" && value.trim()
 const sum = (values) => values.length && values.every((v) => v !== null)
   ? values.reduce((a, b) => a + BigInt(b), 0n).toString() : null;
 
-function buildOverview({ sessions, neighbors, interfaces, wifi, capsman, apMacs = [], apInterfaces = {}, apUplinks = {}, uplink }) {
+function buildOverview({ sessions, hosts, neighbors, interfaces, wifi, capsman, apMacs = [], apInterfaces = {}, apUplinks = {}, uplink }) {
   const ports = interfaces ?? [];
   const selectedUplink = uplink ? ports.find((row) => row.name === uplink) : null;
   const nodes = [{
@@ -60,6 +61,10 @@ function buildOverview({ sessions, neighbors, interfaces, wifi, capsman, apMacs 
     if (!endpoints.has(address)) endpoints.set(address, []);
     endpoints.get(address).push(row);
   }
+  for (const row of hosts ?? []) {
+    const address = mac(row["mac-address"]);
+    if (address && !endpoints.has(address)) endpoints.set(address, []);
+  }
   const associations = new Map();
   for (const row of [...(wifi ?? []), ...(capsman ?? [])]) {
     const address = mac(row["mac-address"]);
@@ -76,7 +81,7 @@ function buildOverview({ sessions, neighbors, interfaces, wifi, capsman, apMacs 
     const upload = sum(rows.map((r) => count(r["bytes-in"])));
     const download = sum(rows.map((r) => count(r["bytes-out"])));
     nodes.push({
-      id, label: address, kind: "endpoint", status: "online",
+      id, label: address, kind: "endpoint", status: rows.length ? "online" : "observed",
       uploadBytes: upload, downloadBytes: download, sessionUploadBytes: upload, sessionDownloadBytes: download,
       lifetimeUploadBytes: null, lifetimeDownloadBytes: null,
       paidTransactionUploadBytes: null, paidTransactionDownloadBytes: null,
@@ -85,7 +90,7 @@ function buildOverview({ sessions, neighbors, interfaces, wifi, capsman, apMacs 
     const parent = parents?.size === 1 ? [...parents][0] : null;
     links.push({ from: parent ?? "router", to: id, kind: parent ? "associated" : "gateway" });
   }
-  for (const [kind, rows] of Object.entries({ sessions, neighbors, interfaces })) {
+  for (const [kind, rows] of Object.entries({ sessions, hosts, neighbors, interfaces })) {
     if (!Array.isArray(rows)) warnings.push(kind + " could not be read from this router.");
   }
   if (!selectedUplink) warnings.push("Configure the WAN interface name to show gateway upload and download counters.");
@@ -94,6 +99,7 @@ function buildOverview({ sessions, neighbors, interfaces, wifi, capsman, apMacs 
   if (Object.keys(apInterfaces).length && !Array.isArray(wifi) && !Array.isArray(capsman)) {
     warnings.push("Wireless registration tables could not be read from this router.");
   }
+  warnings.push("A host without an active authenticated session can be mapped, but the HotSpot session counter is unknown.");
   warnings.push("Lifetime and paid-transaction totals are unavailable until durable, transaction-linked accounting is connected.");
   return { observedAt: new Date().toISOString(), nodes, links, warnings };
 }
@@ -118,7 +124,7 @@ function createCollector({ openClient, flags, now = Date.now }) {
             observed[key] = null;
           }
         }
-        if (!["sessions", "neighbors", "interfaces"].some((key) => Array.isArray(observed[key]))) return null;
+        if (!["sessions", "hosts", "neighbors", "interfaces"].some((key) => Array.isArray(observed[key]))) return null;
         cached = buildOverview({ ...observed, ...flags });
         refreshedAt = now();
         return cached;

@@ -5,7 +5,10 @@ API, `GET /api/admin/network/overview`. The admin view refreshes every 30 second
 503 rather than presenting demo data as live. The page is a logical topology,
 not a floor plan. Only a confirmed radio registration on a mapped interface
 links a client to an AP; otherwise an active HotSpot session is linked logically
-to the gateway. Neighbor observations can come from LLDP, CDP, or MNDP and are
+to the gateway. The HotSpot host table also contributes observed-only devices.
+Existing FastNet IP-binding bypass users can be observed in that table, but
+bypassing authentication does not produce an authenticated session counter.
+Never treat the host table's unauthenticated counters as billed traffic. Neighbor observations can come from LLDP, CDP, or MNDP and are
 not proof of a wireless association.
 
 ## Pilot deployment configuration
@@ -61,7 +64,9 @@ No RADIUS listener or automatic export/provisioning hookup is included. The pilo
 needs a trusted Start/Interim/Stop export with Octets and Gigawords normalized
 to exact counts, plus a verified session-to-payment identifier from provisioning.
 Test direction and lifecycle on a lab router before using the counters for
-billing. Do not ingest shared network traffic or packet payloads.
+billing. In particular, pilot either authenticated accounting or a separately
+validated per-endpoint meter for packages that currently use IP-binding bypass.
+Do not ingest shared network traffic or packet payloads.
 
 ## Local verification
 

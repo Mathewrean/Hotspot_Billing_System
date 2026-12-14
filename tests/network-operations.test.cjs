@@ -27,6 +27,15 @@ test("downstream links are not inferred when the radio mapping is unknown", () =
   assert.equal(view.nodes[1].sessionDownloadBytes, null);
 });
 
+test("hosts visible without an authenticated session do not get unauthorized traffic as paid usage", () => {
+  const view = buildOverview({ hosts: [{ "mac-address": endpoint, "bytes-in": "99" }],
+    sessions: [], neighbors: [], interfaces: [] });
+  const node = view.nodes.find(n => n.kind === "endpoint");
+  assert.equal(node.status, "observed");
+  assert.equal(node.sessionUploadBytes, null);
+  assert.equal(node.paidTransactionUploadBytes, null);
+});
+
 test("concurrent reads share a connection and collect only approved read calls", async () => {
   const calls = [];
   let opened = 0, closed = 0;
@@ -37,7 +46,7 @@ test("concurrent reads share a connection and collect only approved read calls",
   const [left, right] = await Promise.all([collect(), collect()]);
   assert.equal(left, right);
   assert.equal(await collect(), left);
-  assert.deepEqual(calls, ["/ip/hotspot/active/print", "/ip/neighbor/print", "/interface/print"]);
+  assert.deepEqual(calls, ["/ip/hotspot/host/print", "/ip/hotspot/active/print", "/ip/neighbor/print", "/interface/print"]);
   assert.equal(opened, 1);
   assert.equal(closed, 1);
 });
