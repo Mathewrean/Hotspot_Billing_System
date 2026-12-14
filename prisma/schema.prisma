@@ -47,6 +47,25 @@ model Payment {
   authUser      AuthUser? @relation(fields: [authUserId], references: [id])
 }
 
+model AccessProvisioning {
+  id          Int       @id @default(autoincrement())
+  paymentId   Int       @unique
+  macAddress  String
+  status      String    @default("pending")
+  expiresAt   DateTime
+  nextAttempt DateTime  @default(now())
+  leaseUntil  DateTime?
+  leaseToken  String?
+  attempts    Int       @default(0)
+  lastError   String?
+  activatedAt DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, nextAttempt])
+  @@index([status, expiresAt])
+}
+
 model AuthUser {
   id        Int      @id @default(autoincrement())
   username  String   @unique

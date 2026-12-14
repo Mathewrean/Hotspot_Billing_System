@@ -1,0 +1,9 @@
+# Provisioning worker
+
+A confirmed payment and verified router access are distinct. Enqueue the access job atomically with the payment transition, by Payment.id and the verified device MAC. A duplicate event cannot extend the original entitlement. Use the job status in the client: pending is paid/awaiting access; active is a confirmed managed binding; expiring has no active entitlement and may still be awaiting router removal; expired means the managed binding was removed or another still-valid entitlement covers the same device.
+
+Operate one enabled worker replica, polling about every five seconds. A durable job claim can survive process restart; an interrupted claim becomes eligible after its lease. Job leases do not serialize separate jobs for the same MAC across distinct worker replicas. Do not enable multiple provisioning workers without adding a per-device distributed lock.
+
+The adapter requires MIKROTIK_ENABLED=true, MIKROTIK_HOST, MIKROTIK_USER, MIKROTIK_PASSWORD, and a specific FASTNET_PROVISIONING_HOTSPOT_SERVER. FASTNET_PROVISIONING_TLS_PORT defaults to 8729. Configure trusted router TLS certificates using your deployment's trust store; do not disable certificate validation. Router updates only target a specifically tagged scope/device binding, read back the tagged record, and never disconnect unowned authenticated connections. Multiple paid windows for the same device share one managed binding; the final expiry removes it. A router outage can delay expiry enforcement; monitor jobs remaining expiring and test actual on-device behavior before live rollout.
+
+Apply the schema migration only after staging validation, backup, and explicit release authorization. Run node --test tests/access-provisioning.test.cjs for mock exercise; no test contacts real infrastructure.
