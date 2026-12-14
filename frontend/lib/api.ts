@@ -17,6 +17,30 @@ export interface ApiResponse<T = any> {
   error?: string
 }
 
+export interface NetworkNode {
+  id: string
+  label: string
+  kind: "router" | "ap" | "endpoint" | "neighbor"
+  status: "online" | "observed"
+  uploadBytes: string | null
+  downloadBytes: string | null
+  interfaceRxBytes?: string | null
+  interfaceTxBytes?: string | null
+  sessionUploadBytes?: string | null
+  sessionDownloadBytes?: string | null
+  lifetimeUploadBytes?: string | null
+  lifetimeDownloadBytes?: string | null
+  paidTransactionUploadBytes?: string | null
+  paidTransactionDownloadBytes?: string | null
+}
+
+export interface NetworkOverview {
+  observedAt: string
+  nodes: NetworkNode[]
+  links: { from: string; to: string; kind: "neighbor" | "associated" | "gateway" }[]
+  warnings: string[]
+}
+
 export interface PaymentRequest {
   phone: string
   amount: number
@@ -123,6 +147,10 @@ class ApiClient {
         error: error instanceof Error ? error.message : "Unknown error occurred",
       }
     }
+  }
+
+  getAdminNetworkOverview(signal?: AbortSignal): Promise<ApiResponse<NetworkOverview>> {
+    return this.request("/api/admin/network/overview", { signal })
   }
 
   // Device & Network APIs

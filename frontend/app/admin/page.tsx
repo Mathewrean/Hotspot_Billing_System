@@ -105,6 +105,9 @@ export default function AdminDashboard() {
           <div className="mb-8 flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Admin Dashboard</h1>
+              <Link href="/admin/network" className="inline-block mb-2 underline underline-offset-4">
+                Network overview
+              </Link>
               <p className="text-slate-600 dark:text-slate-400">Manage your WiFi billing system</p>
             </div>
           </div>

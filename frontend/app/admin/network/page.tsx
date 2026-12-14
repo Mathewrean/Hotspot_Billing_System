@@ -1,0 +1,136 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
+import AdminHeader from "@/components/admin/AdminHeader"
+import { RequireAdmin } from "@/components/admin/RequireAdmin"
+import { apiClient, type NetworkNode, type NetworkOverview } from "@/lib/api"
+
+const counterPairs = [
+  ["Observed", "uploadBytes", "downloadBytes"],
+  ["Interface RX / TX", "interfaceRxBytes", "interfaceTxBytes"],
+  ["Session", "sessionUploadBytes", "sessionDownloadBytes"],
+  ["Lifetime", "lifetimeUploadBytes", "lifetimeDownloadBytes"],
+  ["Paid transaction", "paidTransactionUploadBytes", "paidTransactionDownloadBytes"],
+] as const
+const counter = (bytes?: string | null) =>
+  bytes != null && /^\d+$/.test(bytes) ? bytes.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "Unknown"
+
+function Topology({ data }: { data: NetworkOverview }) {
+  const [yaw, setYaw] = useState(20)
+  const [pitch, setPitch] = useState(25)
+  const [zoom, setZoom] = useState(100)
+  const points = useMemo(() => {
+    const bands = { router: -100, ap: -35, endpoint: 40, neighbor: 100 }
+    const grouped = Object.entries(bands)
+    return grouped.flatMap(([kind, height]) => {
+      const nodes = data.nodes.filter(node => node.kind === kind)
+      return nodes.map((node, index) => {
+        const angle = (2 * Math.PI * index) / nodes.length
+        const ring = nodes.length === 1 ? 0 : kind === "router" ? 45 : 105
+        const x = Math.cos(angle) * ring
+        const z = Math.sin(angle) * ring
+        const a = yaw * Math.PI / 180
+        const b = pitch * Math.PI / 180
+        const u = x * Math.cos(a) - z * Math.sin(a)
+        const depth = x * Math.sin(a) + z * Math.cos(a)
+        const v = height * Math.cos(b) - depth * Math.sin(b)
+        const w = height * Math.sin(b) + depth * Math.cos(b)
+        const scale = 380 / (380 - w) * zoom / 100
+        return { node, x: 350 + u * scale, y: 200 + v * scale, depth: w, radius: 7 * scale }
+      })
+    }).sort((a, b) => a.depth - b.depth)
+  }, [data.nodes, yaw, pitch, zoom])
+  const map = new Map(points.map(point => [point.node.id, point]))
+  return <section aria-labelledby="topology-title" className="space-y-3 border p-4">
+    <h2 id="topology-title" className="font-bold">3D logical topology</h2>
+    <p className="text-sm">Dashed links are observed or inferred relationships, not a physical wiring map. The tables below provide the same data without using the graphic.</p>
+    <div className="flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2">Rotation <input type="range" min="-180" max="180" value={yaw} onChange={e => setYaw(Number(e.target.value))} /></label>
+      <label className="flex items-center gap-2">Tilt <input type="range" min="-70" max="70" value={pitch} onChange={e => setPitch(Number(e.target.value))} /></label>
+      <label className="flex items-center gap-2">Zoom <input type="range" min="60" max="140" value={zoom} onChange={e => setZoom(Number(e.target.value))} /></label>
+      <button className="border px-3 py-2" onClick={() => { setYaw(20); setPitch(25); setZoom(100) }}>Reset view</button>
+    </div>
+    <svg viewBox="0 0 700 400" className="block w-full bg-gray-50 text-black" aria-hidden="true">
+      {data.links.map(({ from, to, kind }, i) => {
+        const a = map.get(from), b = map.get(to)
+        return a && b ? <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeOpacity=".45" strokeDasharray={kind === "gateway" ? "7 4" : "3 4"} /> : null
+      })}
+      {points.map(({ node, x, y, radius }) => <g key={node.id}>
+        <circle cx={x} cy={y} r={radius} stroke="currentColor" fill={node.status === "online" ? "currentColor" : "white"} />
+        <text x={x + radius + 3} y={y + 4} fontSize="12" fill="currentColor">{node.label.length > 30 ? node.label.slice(0, 27) + "..." : node.label}</text>
+      </g>)}
+    </svg>
+  </section>
+}
+
+function Overview() {
+  const [data, setData] = useState<NetworkOverview | null>(null)
+  const [state, setState] = useState<"loading" | "ready" | "unavailable">("loading")
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    void apiClient.getAdminNetworkOverview(controller.signal).then(response => {
+      if (controller.signal.aborted) return
+      const next = response.data
+      if (response.success && next && Array.isArray(next.nodes) && Array.isArray(next.links) && Array.isArray(next.warnings)) {
+        setData(next)
+        setState("ready")
+      } else {
+        setData(null)
+        setState("unavailable")
+      }
+    })
+    return () => controller.abort()
+  }, [refresh])
+
+  const labels = new Map(data?.nodes.map(node => [node.id, node.label]) ?? [])
+  return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
+    <Link href="/admin" className="underline">Back to admin</Link>
+    <header className="flex flex-wrap justify-between gap-3">
+      <div><h1 className="text-3xl font-bold">Network overview</h1><p>Read-only network observations and separately recorded traffic counters.</p></div>
+      <button disabled={state === "loading"} className="border px-4 py-2 disabled:opacity-50" onClick={() => { setState("loading"); setRefresh(n => n + 1) }}>Refresh</button>
+    </header>
+    <div aria-live="polite">
+      {state === "loading" && <p>Loading network observations…</p>}
+      {state === "unavailable" && <p>Network observations are unavailable or disabled. No substitute data is shown.</p>}
+    </div>
+    {state === "ready" && data && <>
+      <p>Observation time: <time dateTime={data.observedAt}>{Number.isNaN(Date.parse(data.observedAt)) ? "Unknown" : new Date(data.observedAt).toLocaleString()}</time></p>
+      {data.warnings.length > 0 && <aside className="border p-4" aria-label="Observation warnings"><ul className="list-disc pl-5">{data.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
+      {data.nodes.length === 0 && <p>No nodes were reported in this snapshot.</p>}
+      {data.nodes.length > 0 && <Topology data={data} />}
+      <section className="space-y-3" aria-labelledby="network-devices">
+        <h2 id="network-devices" className="text-xl font-bold">Observed devices</h2>
+        <p className="text-sm">Counters are bytes, not rates. Unknown means the source did not report a value; 0 means it reported zero. Columns reflect distinct sources and must not be added together. “Observed” does not confirm current reachability.</p>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Device counter table">
+          <table className="w-full border-collapse text-left text-sm">
+            <caption className="sr-only">Devices and traffic counters in bytes</caption>
+            <thead><tr>{["Device", "Type", "State", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2">{label}</th>)}</tr></thead>
+            <tbody>
+              {data.nodes.map(node => <tr key={node.id}>
+                <th scope="row" className="border p-2 break-all">{node.label}</th>
+                <td className="border p-2">{node.kind}</td>
+                <td className="border p-2">{node.status}</td>
+                {counterPairs.map(([label, first, second]) => <td key={label} className="border p-2 whitespace-nowrap">
+                  <div>{label === "Interface RX / TX" ? "RX" : "Up"}: {counter(node[first])}</div>
+                  <div>{label === "Interface RX / TX" ? "TX" : "Down"}: {counter(node[second])}</div>
+                </td>)}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section aria-labelledby="network-links">
+        <h2 id="network-links" className="mb-2 text-xl font-bold">Logical links</h2>
+        {data.links.length === 0 ? <p>No links were reported.</p> : <ul className="list-disc break-words pl-5">
+          {data.links.map(({ from, to, kind }, i) => <li key={i}>{labels.get(from) ?? "Unknown node"} → {labels.get(to) ?? "Unknown node"} ({kind})</li>)}
+        </ul>}
+      </section>
+    </>}
+  </main>
+}
+
+export default function NetworkPage() {
+  return <RequireAdmin><div className="min-h-screen bg-white text-black"><AdminHeader /><Overview /></div></RequireAdmin>
+}
