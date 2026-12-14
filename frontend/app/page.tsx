@@ -12,7 +12,7 @@ import { Footer } from "@/components/footer"
 import { PaymentSuccessModal } from "@/components/payment-success-modal"
 import { ToastProvider } from "@/components/toast-provider"
 import { toast } from "sonner"
-import { apiClient, type PaymentRequest, wsClient } from "@/lib/api"
+import { apiClient, type PaymentRequest } from "@/lib/api"
 import { useDynamicTitle } from "@/hooks/use-dynamic-title"
 import PackageCard from "@/components/PackageCard"
 import StatusDisplay from "@/components/StatusDisplay"
@@ -40,13 +40,18 @@ export default function UserPortal() {
   const [phone, setPhone] = useState("")
   const [amount, setAmount] = useState(30)
   const [transactionId, setTransactionId] = useState<string | null>(null)
-  const [status, setStatus] = useState<"pending" | "completed" | "failed" | "">("")
+  const [status, setStatus] = useState<"pending" | "activating" | "unconfirmed" | "completed" | "failed" | "">("")
   const [isLoading, setIsLoading] = useState(false)
-  const [isLoanLoading, setIsLoanLoading] = useState(false)
   const [macAddress, setMacAddress] = useState("Loading...");
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [paymentData, setPaymentData] = useState<any>(null)
-  const activeCheckoutId = useRef<string | null>(null)
+  const polling = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pollingActive = useRef(false)
+  const checkoutContext = useRef<{ amount: number; phone: string; label: string; speed: string } | null>(null)
+  useEffect(() => () => {
+    pollingActive.current = false
+    if (polling.current) clearTimeout(polling.current)
+  }, [])
 
   useEffect(() => {
     // Capture MAC address from captive portal URL (?mac=...&ip=...)
@@ -57,47 +62,6 @@ export default function UserPortal() {
       console.info("[device-info] MAC captured from captive portal URL", { mac: macFromUrl.toUpperCase() })
     } else {
       fetchDeviceInfo()
-    }
-  }, [])
-
-  // WebSocket listener for real-time payment completion
-  useEffect(() => {
-    wsClient.connect()
-
-    const handlePaymentCompleted = (event: CustomEvent) => {
-      const { checkoutId, amount: paidAmount, expiresAt, macAddress: paidMac } = event.detail
-      if (activeCheckoutId.current && checkoutId !== activeCheckoutId.current) return
-      console.info("[payment-flow] Updating home UI to completed", { checkoutId })
-      setTransactionId(checkoutId)
-      setStatus("completed")
-      setPaymentData({
-        transactionId: checkoutId,
-        amount: paidAmount,
-        package: packages.find((p) => p.value === amount)?.label || "WiFi Access",
-        phone: `+254${phone.substring(1)}`,
-        expiresAt,
-        speed: packages.find((p) => p.value === amount)?.speed || "",
-      })
-      toast.dismiss("payment-loading")
-      toast.success("Payment successful")
-      setShowSuccessModal(true)
-    }
-
-    window.addEventListener("payment_completed", handlePaymentCompleted as EventListener)
-
-    const handlePaymentFailed = (event: CustomEvent) => {
-      if (activeCheckoutId.current && event.detail.checkoutId !== activeCheckoutId.current) return
-      console.warn("[payment-flow] Updating home UI to failed", event.detail)
-      setStatus("failed")
-      toast.dismiss("payment-loading")
-      toast.error("Payment was not completed. No charge was made.")
-    }
-    window.addEventListener("payment_failed", handlePaymentFailed as EventListener)
-
-    return () => {
-      window.removeEventListener("payment_completed", handlePaymentCompleted as EventListener)
-      window.removeEventListener("payment_failed", handlePaymentFailed as EventListener)
-      wsClient.disconnect()
     }
   }, [])
 
@@ -175,28 +139,11 @@ export default function UserPortal() {
         throw new Error(response.error)
       }
 
-      const { transactionId, status: paymentStatus, mpesaRef, expiresAt } = response.data
-      activeCheckoutId.current = mpesaRef || transactionId
-      console.info("[payment-flow] STK request accepted; beginning status tracking", { transactionId, checkoutId: activeCheckoutId.current, paymentStatus })
-      setStatus(paymentStatus)
-
-      if (paymentStatus === "completed") {
-        setPaymentData({
-          transactionId,
-          amount,
-          package: selectedPackage.label,
-          phone: payload.phone,
-          mpesaRef,
-          expiresAt,
-          speed: selectedPackage.speed,
-        })
-
-        toast.dismiss("payment-loading")
-        toast.success("Payment successful")
-        setTimeout(() => setShowSuccessModal(true), 1000)
-      } else {
-        pollPaymentStatus(transactionId)
-      }
+      const checkout = response.data.transactionId
+      checkoutContext.current = { amount, phone: `+254${phone.substring(1)}`, label: selectedPackage.label, speed: selectedPackage.speed }
+      setTransactionId(checkout)
+      setStatus("pending")
+      void pollPaymentStatus(checkout)
     } catch (err) {
       setStatus("failed")
       toast.dismiss("payment-loading")
@@ -207,105 +154,51 @@ export default function UserPortal() {
   }
 
   // ================= FIX 5 =================
-// Handle Okoa Internet Loan
-const handleLoan = async () => {
-  if (!phone || !/^(07|01)\d{8}$/.test(phone)) {
-    toast.error("Enter a valid phone number before requesting a loan")
-    return
-  }
-
-  setIsLoanLoading(true)
-  setStatus("pending")
-
-  toast.loading("Requesting Okoa Internet loan...", { id: "loan-loading" })
-
-  try {
-    // Simulate API call for Okoa Internet loan
-    const response = await apiClient.requestLoan({
-      phone: `+254${phone.substring(1)}`,
-      macAddress,
-    })
-
-    if (response.success && response.data?.loanApproved) {
-      setStatus("completed")
-      toast.dismiss("loan-loading")
-      toast.success(`Loan approved! ${response.data.amount} Ksh credited to your account`)
-
-      // Optionally show success modal
-      setPaymentData({
-        transactionId: response.data.transactionId,
-        amount: response.data.amount,
-        package: "Okoa Internet Loan",
-        phone: `+254${phone.substring(1)}`,
-        expiresAt: response.data.expiresAt,
-      })
-      setShowSuccessModal(true)
-    } else {
-      throw new Error(response.error || "Loan request failed")
-    }
-  } catch (error) {
-    setStatus("failed")
-    toast.dismiss("loan-loading")
-    toast.error("Loan request failed. Please try again later.")
-  } finally {
-    setIsLoanLoading(false)
-  }
-}
-
-
 const pollPaymentStatus = async (txnId: string) => {
-  let attempts = 0
-  const maxAttempts = 6 // 60 seconds, then show a definite resolution state
-
-  const poll = async () => {
-    const selectedPackage = getSelectedPackage()
-    if (!selectedPackage) return
-
-    try {
-      console.info("[payment-flow] Polling payment status", { transactionId: txnId, attempt: attempts + 1, maxAttempts })
+    if (pollingActive.current) return
+    pollingActive.current = true
+    const purchase = checkoutContext.current
+    if (!purchase) { pollingActive.current = false; return }
+    let attempts = 0
+    let paid = status === "activating"
+    const poll = async () => {
       const response = await apiClient.checkPaymentStatus(txnId)
-      if (response.success && response.data?.status === "completed") {
-        setPaymentData({
-          transactionId: txnId,
-          amount,
-          packageLabel: selectedPackage.label,
-          phone: `+254${phone.substring(1)}`,
-          mpesaRef: response.data.mpesaRef,
-          expiresAt: response.data.expiresAt,
-          speed: selectedPackage.speed,
-        })
-        setStatus("completed")
-        console.info("[payment-flow] Poll resolved payment as completed", { transactionId: txnId })
+      if (!pollingActive.current) return
+      const details = response.success ? response.data : null
+      if (details?.status === "completed") {
+        paid = true
+        if (details.accessStatus === "active") {
+          pollingActive.current = false
+          setPaymentData({ transactionId: txnId, amount: purchase.amount, package: purchase.label,
+            packageLabel: purchase.label, phone: purchase.phone,
+            mpesaRef: details.mpesaRef, expiresAt: details.expiresAt, speed: purchase.speed })
+          setStatus("completed")
+          toast.dismiss("payment-loading")
+          toast.success("Wi-Fi access is active")
+          setShowSuccessModal(true)
+          return
+        }
+        setStatus("activating")
         toast.dismiss("payment-loading")
-        toast.success("Payment successful")
-        setShowSuccessModal(true)
+      } else if (!paid && details?.status === "failed") {
+        pollingActive.current = false
+        setStatus("failed")
+        toast.dismiss("payment-loading")
+        toast.error("Payment was not completed.")
         return
       }
-
-      // Increment attempts and continue polling
-      attempts++
-      if (attempts < maxAttempts) {
-        setTimeout(poll, 10000)
+      if (++attempts < 6) {
+        polling.current = setTimeout(() => { void poll() }, 10_000)
       } else {
-        setStatus("failed")
+        pollingActive.current = false
+        setStatus(paid ? "activating" : "unconfirmed")
         toast.dismiss("payment-loading")
-        toast.error("Payment confirmation timed out", { description: "If you completed the M-Pesa prompt, contact support with your M-Pesa receipt." })
-      }
-    } catch (error) {
-      console.error("[payment-flow] Payment status poll failed", { transactionId: txnId, error })
-      attempts++
-      if (attempts < maxAttempts) {
-        setTimeout(poll, 10000)
-      } else {
-        setStatus("failed")
-        toast.dismiss("payment-loading")
-        toast.error("Payment status could not be confirmed", { description: "Please try again later or contact support." })
+        toast.info(paid ? "Payment confirmed; activation still pending" : "Payment is not yet confirmed",
+          { description: "Check status again or contact support. Don’t pay again for this purchase." })
       }
     }
+    await poll()
   }
-
-  poll()
-}
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
@@ -381,7 +274,7 @@ const pollPaymentStatus = async (txnId: string) => {
                   <div className="grid gap-2 sm:grid-cols-2">
                     <Button
                       onClick={handlePayment}
-                      disabled={isLoading || !phone || phone.length !== 10}
+                      disabled={isLoading || ["pending", "activating", "unconfirmed"].includes(status) || !phone || phone.length !== 10}
                       className="action-primary w-full"
                     >
                       {isLoading ? (
@@ -397,26 +290,15 @@ const pollPaymentStatus = async (txnId: string) => {
                       )}
                     </Button>
 
-                    <Button
-                      onClick={handleLoan}
-                      disabled={isLoanLoading || isLoading || !phone || phone.length !== 10}
-                      className="action-secondary w-full"
-                    >
-                      {isLoanLoading ? (
-                        <>
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                          Processing loan...
-                        </>
-                      ) : (
-                        <>
-                          <Shield className="w-5 h-5 mr-2" />
-                          Okoa Internet
-                        </>
-                      )}
-                    </Button>
+                    <p className="text-sm text-slate-600">Okoa Internet is unavailable during the paid pilot.</p>
                   </div>
 
                   <StatusDisplay status={status} />
+                  {transactionId && ["pending", "activating", "unconfirmed"].includes(status) && (
+                    <button type="button" className="underline" onClick={() => { void pollPaymentStatus(transactionId) }}>
+                      Check payment and access status
+                    </button>
+                  )}
                 </CardContent>
               </Card>
 

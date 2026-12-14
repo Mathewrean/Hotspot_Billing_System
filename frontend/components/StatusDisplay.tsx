@@ -1,6 +1,6 @@
 import { CheckCircle, Clock, AlertTriangle } from "lucide-react"
 
-const StatusDisplay = ({ status }: { status: "pending" | "completed" | "failed" | "" }) => {
+const StatusDisplay = ({ status }: { status: "pending" | "activating" | "unconfirmed" | "completed" | "failed" | "" }) => {
   if (!status) return null
 
   const statusConfig = {
@@ -10,10 +10,22 @@ const StatusDisplay = ({ status }: { status: "pending" | "completed" | "failed" 
       text: "Processing payment...",
       iconClass: "animate-pulse",
     },
+    activating: {
+      icon: Clock,
+      className: "bg-yellow-500/20 border-yellow-500/30 text-yellow-700 dark:text-yellow-300",
+      text: "Payment confirmed. Wi-Fi activation is pending. Don’t pay again.",
+      iconClass: "",
+    },
+    unconfirmed: {
+      icon: AlertTriangle,
+      className: "bg-yellow-500/20 border-yellow-500/30 text-yellow-700 dark:text-yellow-300",
+      text: "Payment status is unconfirmed. Check again before making another payment.",
+      iconClass: "",
+    },
     completed: {
       icon: CheckCircle,
       className: "bg-green-500/20 border-green-500/30 text-green-700 dark:text-green-300",
-      text: "Payment successful! You're connected.",
+      text: "Wi-Fi access is active.",
       iconClass: "",
     },
     failed: {

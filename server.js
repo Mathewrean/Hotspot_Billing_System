@@ -12,8 +12,11 @@ const {
   disconnectByMac,
   getActiveDevices,
   getStatus,
-  getDeviceInfoByIP,
+  resolveObservedHotspotMac,
 } = require("./config/mikrotik");
+
+const { resolvePaymentClientIp } = require("./services/paymentDeviceIdentity");
+const { createAccessProvisioningWorker } = require("./services/accessProvisioning");
 
 const authRoutes = require("./routes/auth");
 const adminRoutes = require("./routes/admin");
@@ -213,25 +216,16 @@ app.post("/api/admin/sessions/:mac/disconnect", requireAdmin, async (req, res) =
 });
 
 // Manual device provisioning - whitelist MAC
-app.post("/api/admin/devices/whitelist", requireAdmin, async (req, res) => {
-  try {
-    const { macAddress, durationLabel = "1Hr" } = req.body;
-    if (!macAddress) {
-      return res.status(400).json({ success: false, error: "MAC address is required" });
-    }
-    const result = await whitelistMAC(macAddress, durationLabel);
-    if (!result.success) {
-      return res.status(500).json({ success: false, error: result.message });
-    }
-    res.json({ success: true, message: result.message });
-  } catch (error) {
-    logger.error("Error provisioning device", { error: error.message });
-    res.status(500).json({ success: false, error: "Failed to provision device" });
-  }
+// The paid pilot does not open untracked perpetual bypass grants.
+app.post("/api/admin/devices/whitelist", requireAdmin, (_req, res) => {
+  res.status(503).json({ success: false, error: "Manual provisioning is not enabled in the paid pilot." });
 });
 
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.post(["/loans/request", "/api/loans/request", "/loans/repay/initiate/:loanId", "/api/loans/repay/initiate/:loanId"], (_req, res) => {
+  res.status(503).json({ success: false, error: "Loan payments are temporarily unavailable. Contact support about existing loan records." });
+});
 app.use(["/loans", "/api/loans"], loanRoutes);
 app.use("/api", mpesaRoutes);
 app.use("/api", mpesaCallback);
@@ -240,33 +234,10 @@ app.use("/api/transactions", transactionRoutes);
 app.use("/api/hotspot", hotspotAuthRoutes);
 
 app.get("/api/device/info", async (req, res) => {
-  try {
-    const forwarded = req.headers["x-forwarded-for"];
-    const socketRemote = req.socket?.remoteAddress;
-    const clientIp = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0]) || socketRemote || "127.0.0.1";
-    const ipAddress = String(clientIp).replace(/^::ffff:/, "");
-
-    // Allow frontend to pass MAC directly (captured from captive portal URL ?mac= param)
-    const macParam = req.query.mac;
-    if (macParam && /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(macParam))) {
-      console.log(`[DEVICE-INFO] MAC from URL param: ${macParam} for IP ${ipAddress}`);
-      return res.json({ success: true, data: { macAddress: String(macParam).toUpperCase(), ipAddress, deviceId: `DEV_${String(macParam).replace(/:/g, "").slice(0, 6)}` } });
-    }
-
-    const result = await getDeviceInfoByIP(ipAddress);
-    if (result.success) return res.json({ success: true, data: result.data });
-
-    return res.json({
-      success: true,
-      data: { macAddress: "MAC_NOT_FOUND", ipAddress, deviceId: "DEV_UNKNOWN" },
-    });
-  } catch (error) {
-    logger.error("Error retrieving device information", { error: error.message });
-    return res.json({
-      success: true,
-      data: { macAddress: "MAC_NOT_FOUND", ipAddress: "127.0.0.1", deviceId: "DEV_UNKNOWN" },
-    });
-  }
+  res.set("Cache-Control", "no-store");
+  const macAddress = await resolveObservedHotspotMac(resolvePaymentClientIp(req));
+  if (!macAddress) return res.status(503).json({ success: false, error: "Connect to the hotspot so we can identify this device before checkout." });
+  return res.json({ success: true, data: { macAddress } });
 });
 
 app.get("/welcome", (req, res) => res.json({ message: "Welcome to the FastNet WiFi Billing API" }));
@@ -293,6 +264,14 @@ async function start() {
     socket.on("disconnect", (reason) => logger.info("Socket.IO client disconnected", { socketId: socket.id, reason }));
   });
 
+  if (process.env.FASTNET_ACCESS_PROVISIONING_ENABLED === "true") {
+    const worker = createAccessProvisioningWorker({ prisma });
+    const run = () => void worker.runOnce().catch(() => logger.error("Access provisioning tick could not complete"));
+    const timer = setInterval(run, 5000);
+    timer.unref();
+    server.once("close", () => clearInterval(timer));
+    server.once("listening", run);
+  }
   server.listen(PORT, "0.0.0.0", () => logger.info(`FastNet listening on port ${PORT}`));
 }
 

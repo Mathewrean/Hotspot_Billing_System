@@ -53,6 +53,7 @@ export interface PaymentResponse {
   transactionId: string
   mpesaRef: string
   status: "pending" | "completed" | "failed"
+  accessStatus?: "pending" | "active" | "expiring" | "expired" | null
   expiresAt: string | null
 }
 

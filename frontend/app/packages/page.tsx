@@ -13,14 +13,13 @@ import { Footer } from "@/components/footer"
 import { PaymentSuccessModal } from "@/components/payment-success-modal"
 import { ToastProvider } from "@/components/toast-provider"
 import { toast } from "sonner"
-import { apiClient, type PaymentRequest, wsClient } from "@/lib/api"
+import { apiClient, type PaymentRequest } from "@/lib/api"
 import { useDynamicTitle } from "@/hooks/use-dynamic-title"
 import TrustIndicators from "@/components/TrustIndicators"
 import PackageCard from "@/components/PackageCard"
 import StatusDisplay from "@/components/StatusDisplay"
 import DeviceInfoPanel from "@/components/DeviceInfoPanel"
 import InfoPanel from "@/components/InfoPanel"
-import LoanBorrowButton from "@/components/LoanBorrowButton"
 
 // --- Constants ---
 const packages: {
@@ -43,13 +42,19 @@ export default function PackagesPage() {
   const [phone, setPhone] = useState("")
   const [amount, setAmount] = useState(30)
   const [transactionId, setTransactionId] = useState<string | null>(null)
-  const [status, setStatus] = useState<"pending" | "completed" | "failed" | "">("")
+  const [status, setStatus] = useState<"pending" | "activating" | "unconfirmed" | "completed" | "failed" | "">("")
   const [isLoading, setIsLoading] = useState(false)
   const [macAddress, setMacAddress] = useState("Loading...")
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [paymentData, setPaymentData] = useState<any>(null)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const activeCheckoutId = useRef<string | null>(null)
+  const polling = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pollingActive = useRef(false)
+  const checkoutContext = useRef<{ amount: number; phone: string; label: string; speed: string } | null>(null)
+  useEffect(() => () => {
+    pollingActive.current = false
+    if (polling.current) clearTimeout(polling.current)
+  }, [])
   const router = useRouter()
 
   useEffect(() => {
@@ -71,51 +76,6 @@ export default function PackagesPage() {
       fetchDeviceInfo()
     }
   }, [router])
-
-  // WebSocket listener for real-time payment completion
-  useEffect(() => {
-    wsClient.connect()
-
-    const handlePaymentCompleted = (event: CustomEvent) => {
-      const { checkoutId, amount: paidAmount, expiresAt } = event.detail
-      if (activeCheckoutId.current && checkoutId !== activeCheckoutId.current) return
-      console.info("[payment-flow] Updating packages UI to completed", { checkoutId })
-      setTransactionId(checkoutId)
-      setStatus("completed")
-      const selectedPackage = packages.find((p) => p.value === amount)
-      setPaymentData({
-        transactionId: checkoutId,
-        amount: paidAmount,
-        package: selectedPackage?.label || "WiFi Access",
-        phone: `+254${phone.substring(1)}`,
-        expiresAt,
-        speed: selectedPackage?.speed || "",
-      })
-      toast.dismiss("payment-loading")
-      toast.success("Payment successful!", {
-        description: "You are now connected to the internet",
-        duration: 4000,
-      })
-      setShowSuccessModal(true)
-    }
-
-    window.addEventListener("payment_completed", handlePaymentCompleted as EventListener)
-
-    const handlePaymentFailed = (event: CustomEvent) => {
-      if (activeCheckoutId.current && event.detail.checkoutId !== activeCheckoutId.current) return
-      console.warn("[payment-flow] Updating packages UI to failed", event.detail)
-      setStatus("failed")
-      toast.dismiss("payment-loading")
-      toast.error("Payment was not completed. No charge was made.")
-    }
-    window.addEventListener("payment_failed", handlePaymentFailed as EventListener)
-
-    return () => {
-      window.removeEventListener("payment_completed", handlePaymentCompleted as EventListener)
-      window.removeEventListener("payment_failed", handlePaymentFailed as EventListener)
-      wsClient.disconnect()
-    }
-  }, [])
 
   const fetchDeviceInfo = async () => {
     try {
@@ -172,44 +132,15 @@ export default function PackagesPage() {
         speed: selectedPackage.speed,
       }
 
-      console.log("Payment payload:", paymentPayload)
 
       const response = await apiClient.initiatePayment(paymentPayload)
 
       if (response.success && response.data) {
-        const { transactionId: txnId, mpesaRef, status: paymentStatus, expiresAt } = response.data
-        activeCheckoutId.current = mpesaRef || txnId
-        console.info("[payment-flow] STK request accepted; beginning status tracking", { transactionId: txnId, checkoutId: activeCheckoutId.current, paymentStatus })
-
-        setTransactionId(txnId)
-        setStatus(paymentStatus)
-
-        if (paymentStatus === "completed") {
-          const successPaymentData = {
-            transactionId: txnId,
-            amount,
-            package: selectedPackage.label,
-            phone: `+254${phone.substring(1)}`,
-            mpesaRef,
-            expiresAt,
-            speed: selectedPackage.speed,
-          }
-
-          setPaymentData(successPaymentData)
-
-          toast.dismiss("payment-loading")
-          toast.success("Payment successful!", {
-            description: "You are now connected to the internet",
-            duration: 4000,
-          })
-
-          setTimeout(() => {
-            setShowSuccessModal(true)
-          }, 1000)
-        } else if (paymentStatus === "pending") {
-          // Poll for payment status
-          pollPaymentStatus(txnId)
-        }
+        const checkout = response.data.transactionId
+        checkoutContext.current = { amount, phone: `+254${phone.substring(1)}`, label: selectedPackage.label, speed: selectedPackage.speed }
+        setTransactionId(checkout)
+        setStatus("pending")
+        void pollPaymentStatus(checkout)
       } else {
         throw new Error(response.error || "Payment initiation failed")
       }
@@ -227,83 +158,49 @@ export default function PackagesPage() {
   }
 
   const pollPaymentStatus = async (txnId: string) => {
-    const maxAttempts = 6 // 60 seconds with 10-second intervals
+    if (pollingActive.current) return
+    pollingActive.current = true
+    const purchase = checkoutContext.current
+    if (!purchase) { pollingActive.current = false; return }
     let attempts = 0
-
+    let paid = status === "activating"
     const poll = async () => {
-      try {
-        console.info("[payment-flow] Polling payment status", { transactionId: txnId, attempt: attempts + 1, maxAttempts })
-        const response = await apiClient.checkPaymentStatus(txnId)
-
-        if (response.success && response.data) {
-          const { status: paymentStatus, mpesaRef, expiresAt } = response.data
-
-          if (paymentStatus === "completed") {
-            const selectedPackage = packages.find((p) => p.value === amount) ?? packages[0]
-            const successPaymentData = {
-              transactionId: txnId,
-              amount,
-              package: selectedPackage.label,
-              phone: `+254${phone.substring(1)}`,
-              mpesaRef,
-              expiresAt,
-              speed: selectedPackage.speed,
-            }
-
-            setPaymentData(successPaymentData)
-            setStatus("completed")
-            console.info("[payment-flow] Poll resolved payment as completed", { transactionId: txnId })
-
-            toast.dismiss("payment-loading")
-            toast.success("Payment successful!", {
-              description: "You are now connected to the internet",
-              duration: 4000,
-            })
-
-            setTimeout(() => {
-              setShowSuccessModal(true)
-            }, 1000)
-            return
-          } else if (paymentStatus === "failed") {
-            setStatus("failed")
-            toast.dismiss("payment-loading")
-            toast.error("Payment failed", {
-              description: "Please check your M-Pesa balance and try again",
-              duration: 4000,
-            })
-            return
-          }
-        }
-
-        attempts++
-        if (attempts < maxAttempts) {
-          setTimeout(poll, 10000) // Poll every 10 seconds
-        } else {
-          setStatus("failed")
+      const response = await apiClient.checkPaymentStatus(txnId)
+      if (!pollingActive.current) return
+      const details = response.success ? response.data : null
+      if (details?.status === "completed") {
+        paid = true
+        if (details.accessStatus === "active") {
+          pollingActive.current = false
+          setPaymentData({ transactionId: txnId, amount: purchase.amount, package: purchase.label,
+            packageLabel: purchase.label, phone: purchase.phone,
+            mpesaRef: details.mpesaRef, expiresAt: details.expiresAt, speed: purchase.speed })
+          setStatus("completed")
           toast.dismiss("payment-loading")
-          toast.error("Payment timeout", {
-            description: "No confirmation arrived within 60 seconds. If you paid, contact support with your M-Pesa receipt.",
-            duration: 4000,
-          })
+          toast.success("Wi-Fi access is active")
+          setShowSuccessModal(true)
+          return
         }
-      } catch (error) {
-        const errMsg = error instanceof Error ? error.message : String(error)
-        console.error("Error polling payment status:", errMsg)
-        attempts++
-        if (attempts < maxAttempts) {
-          setTimeout(poll, 10000)
-        } else {
-          setStatus("failed")
-          toast.dismiss("payment-loading")
-          toast.error("Payment status could not be confirmed", {
-            description: "Please try again later or contact support.",
-            duration: 4000,
-          })
-        }
+        setStatus("activating")
+        toast.dismiss("payment-loading")
+      } else if (!paid && details?.status === "failed") {
+        pollingActive.current = false
+        setStatus("failed")
+        toast.dismiss("payment-loading")
+        toast.error("Payment was not completed.")
+        return
+      }
+      if (++attempts < 6) {
+        polling.current = setTimeout(() => { void poll() }, 10_000)
+      } else {
+        pollingActive.current = false
+        setStatus(paid ? "activating" : "unconfirmed")
+        toast.dismiss("payment-loading")
+        toast.info(paid ? "Payment confirmed; activation still pending" : "Payment is not yet confirmed",
+          { description: "Check status again or contact support. Don’t pay again for this purchase." })
       }
     }
-
-    poll()
+    await poll()
   }
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -400,7 +297,7 @@ export default function PackagesPage() {
                     {/* Payment Button */}
                     <Button
                       onClick={handlePayment}
-                      disabled={isLoading || !phone || phone.length !== 10}
+                      disabled={isLoading || ["pending", "activating", "unconfirmed"].includes(status) || !phone || phone.length !== 10}
                       className="action-primary w-full h-12 disabled:opacity-50"
                     >
                       {isLoading ? (
@@ -416,22 +313,14 @@ export default function PackagesPage() {
                       )}
                     </Button>
 
-                    {/* Okoa Internet Loan Button */}
-                    <div className="pt-4 border-t border-slate-200">
-                      <p className="text-sm text-slate-600 mb-3 text-center">
-                        Don't have enough? Try Okoa Internet!
-                      </p>
-                      <LoanBorrowButton
-                        amount={amount}
-                        onLoanSuccess={(loanData) => {
-                          toast.success("Loan approved!", {
-                            description: `You borrowed Ksh ${loanData.amount}. Repay by ${new Date(loanData.dueAt).toLocaleDateString()}`
-                          })
-                        }}
-                      />
-                    </div>
+                    <p className="text-sm text-slate-600">Okoa Internet is unavailable during the paid pilot.</p>
 
                     <StatusDisplay status={status} />
+                  {transactionId && ["pending", "activating", "unconfirmed"].includes(status) && (
+                    <button type="button" className="underline" onClick={() => { void pollPaymentStatus(transactionId) }}>
+                      Check payment and access status
+                    </button>
+                  )}
                   </CardContent>
                 </Card>
               </div>

@@ -243,6 +243,40 @@ async function getDeviceInfoByIP(ipAddress) {
   }
 }
 
+// Strict router observation for checkout only: no synthetic/dev identities.
+async function resolveObservedHotspotMac(ip, options = {}) {
+  const { normalizeIp } = require("../services/paymentDeviceIdentity");
+  const { mac } = require("../services/networkOperations");
+  const address = normalizeIp(ip);
+  if (!address || !/^\d+\.\d+\.\d+\.\d+$/.test(address)) return null;
+  const env = options.env || process.env;
+  const makeClient = options.makeClient || ((settings) => new RouterOSAPI(settings));
+  const { NETWORK_OPS_HOST: host, NETWORK_OPS_USER: user,
+    NETWORK_OPS_PASSWORD: password, NETWORK_OPS_CA_FILE: caFile } = env;
+  if (env.NETWORK_OPS_ENABLED !== "true" || !host || !user || !password) return null;
+  let client;
+  try {
+    const tls = { rejectUnauthorized: true, servername: host };
+    if (caFile) tls.ca = require("node:fs").readFileSync(caFile);
+    client = makeClient({ host, user, password, port: 8729, timeout: 4, tls });
+    await client.connect();
+    const rows = await safeWrite(client, [
+      "/ip/hotspot/host/print", "=.proplist=address,mac-address", "?address=" + address,
+    ]);
+    if (!Array.isArray(rows)) return null;
+    const matches = new Set(rows.filter((row) => row.address === address)
+      .map((row) => mac(row["mac-address"]))
+      .filter((value) => value && value !== "00:00:00:00:00:00" && !(parseInt(value.slice(0, 2), 16) & 1)));
+    return matches.size === 1 ? [...matches][0] : null;
+  } catch {
+    return null;
+  } finally {
+    if (client) {
+      try { await client.close(); } catch { /* No raw connection details in business logs. */ }
+    }
+  }
+}
+
 module.exports = {
   RouterOSAPI,
   whitelistMAC,
@@ -250,5 +284,6 @@ module.exports = {
   disconnectAllUsers,
   getActiveDevices,
   getStatus,
-  getDeviceInfoByIP
+  getDeviceInfoByIP,
+  resolveObservedHotspotMac
 };
