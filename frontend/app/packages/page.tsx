@@ -42,7 +42,7 @@ export default function PackagesPage() {
   const [phone, setPhone] = useState("")
   const [amount, setAmount] = useState(30)
   const [transactionId, setTransactionId] = useState<string | null>(null)
-  const [status, setStatus] = useState<"pending" | "activating" | "unconfirmed" | "completed" | "failed" | "">("")
+  const [status, setStatus] = useState<"pending" | "activating" | "unconfirmed" | "expired" | "completed" | "failed" | "">("")
   const [isLoading, setIsLoading] = useState(false)
   const [macAddress, setMacAddress] = useState("Loading...")
   const [showSuccessModal, setShowSuccessModal] = useState(false)
@@ -179,6 +179,12 @@ export default function PackagesPage() {
           toast.dismiss("payment-loading")
           toast.success("Wi-Fi access is active")
           setShowSuccessModal(true)
+          return
+        }
+        if (details.accessStatus === "expired" || details.accessStatus === "expiring") {
+          pollingActive.current = false
+          setStatus("expired")
+          toast.dismiss("payment-loading")
           return
         }
         setStatus("activating")

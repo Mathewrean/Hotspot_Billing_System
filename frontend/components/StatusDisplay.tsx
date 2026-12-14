@@ -1,6 +1,6 @@
 import { CheckCircle, Clock, AlertTriangle } from "lucide-react"
 
-const StatusDisplay = ({ status }: { status: "pending" | "activating" | "unconfirmed" | "completed" | "failed" | "" }) => {
+const StatusDisplay = ({ status }: { status: "pending" | "activating" | "unconfirmed" | "expired" | "completed" | "failed" | "" }) => {
   if (!status) return null
 
   const statusConfig = {
@@ -20,6 +20,12 @@ const StatusDisplay = ({ status }: { status: "pending" | "activating" | "unconfi
       icon: AlertTriangle,
       className: "bg-yellow-500/20 border-yellow-500/30 text-yellow-700 dark:text-yellow-300",
       text: "Payment status is unconfirmed. Check again before making another payment.",
+      iconClass: "",
+    },
+    expired: {
+      icon: Clock,
+      className: "bg-slate-100 border-slate-300 text-slate-700",
+      text: "The paid window ended. If access never activated, contact support with your M-Pesa receipt.",
       iconClass: "",
     },
     completed: {
