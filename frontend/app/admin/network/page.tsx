@@ -68,28 +68,41 @@ function Overview() {
   const [data, setData] = useState<NetworkOverview | null>(null)
   const [state, setState] = useState<"loading" | "ready" | "unavailable">("loading")
   const [refresh, setRefresh] = useState(0)
+  const [autoRefresh, setAutoRefresh] = useState(true)
   useEffect(() => {
     const controller = new AbortController()
-    void apiClient.getAdminNetworkOverview(controller.signal).then(response => {
-      if (controller.signal.aborted) return
-      const next = response.data
-      if (response.success && next && Array.isArray(next.nodes) && Array.isArray(next.links) && Array.isArray(next.warnings)) {
-        setData(next)
-        setState("ready")
-      } else {
-        setData(null)
-        setState("unavailable")
+    let nextRefresh: number | undefined
+    const read = async (explicit = false) => {
+      if (explicit || !document.hidden) {
+        const response = await apiClient.getAdminNetworkOverview(controller.signal)
+        if (controller.signal.aborted) return
+        const next = response.data
+        if (response.success && next && Array.isArray(next.nodes) && Array.isArray(next.links) && Array.isArray(next.warnings)) {
+          setData(next)
+          setState("ready")
+        } else {
+          setData(null)
+          setState("unavailable")
+        }
       }
-    })
-    return () => controller.abort()
-  }, [refresh])
+      if (autoRefresh && !controller.signal.aborted) {
+        nextRefresh = window.setTimeout(() => { void read() }, 30_000)
+      }
+    }
+    void read(true)
+    return () => {
+      controller.abort()
+      window.clearTimeout(nextRefresh)
+    }
+  }, [refresh, autoRefresh])
 
   const labels = new Map(data?.nodes.map(node => [node.id, node.label]) ?? [])
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
     <Link href="/admin" className="underline">Back to admin</Link>
     <header className="flex flex-wrap justify-between gap-3">
       <div><h1 className="text-3xl font-bold">Network overview</h1><p>Read-only network observations and separately recorded traffic counters.</p></div>
-      <button disabled={state === "loading"} className="border px-4 py-2 disabled:opacity-50" onClick={() => { setState("loading"); setRefresh(n => n + 1) }}>Refresh</button>
+      <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} /> Refresh every 30 seconds</label>
+      <button disabled={state === "loading"} className="border px-4 py-2 disabled:opacity-50" onClick={() => { setState("loading"); setRefresh(n => n + 1) }}>Refresh</button></div>
     </header>
     <div aria-live="polite">
       {state === "loading" && <p>Loading network observations…</p>}

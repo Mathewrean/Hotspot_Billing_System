@@ -1,7 +1,7 @@
 # FastNet network operations
 
 The existing admin sign-in protects the Network Operations page and its read-only
-API, `GET /api/admin/network/overview`. A disabled or unreachable router gives a
+API, `GET /api/admin/network/overview`. The admin view refreshes every 30 seconds while visible, with manual refresh and an off switch. A disabled or unreachable router gives a
 503 rather than presenting demo data as live. The page is a logical topology,
 not a floor plan. Only a confirmed radio registration on a mapped interface
 links a client to an AP; otherwise an active HotSpot session is linked logically
@@ -65,6 +65,6 @@ billing. Do not ingest shared network traffic or packet payloads.
 
 ## Local verification
 
-Use Node 22.13+ and run `node --test tests/network-operations.test.cjs` from the
+Use Node 22.13+ and run `node --test tests/network-operations*.test.cjs` from the
 repository root. Synthetic records are used; the tests do not contact a router
 or M-Pesa. No deployment setup or migration is run by the test.
