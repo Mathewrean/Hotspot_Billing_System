@@ -5,6 +5,7 @@ const { stkPush, isPaymentConfigured } = require("../config/mpesa");
 const { resolveObservedHotspotMac } = require("../config/mikrotik");
 const { amountInKes, packageHours, normalizeMac } = require("../services/paymentPackages");
 const logger = require("../src/logger");
+const { provisioningRouterConfigured } = require("../services/accessProvisioningRouter");
 const { resolvePaymentClientIp } = require("../services/paymentDeviceIdentity");
 
 const router = express.Router();
@@ -21,7 +22,10 @@ router.post("/payments/initiate", async (req, res) => {
   if (!ip || (!suppliedMac && macAddress != null && macAddress !== "")) {
     return res.status(409).json({ success: false, error: "Connect through the hotspot and retry device detection." });
   }
-  if (process.env.FASTNET_ACCESS_PROVISIONING_ENABLED !== "true" || !isPaymentConfigured()) {
+  if (process.env.FASTNET_ACCESS_PROVISIONING_ENABLED !== "true" ||
+      (process.env.MPESA_ENV === "production" && process.env.FASTNET_ALLOW_LIVE_PAYMENTS !== "true") ||
+      !provisioningRouterConfigured() || process.env.MIKROTIK_HOST !== process.env.NETWORK_OPS_HOST ||
+      !isPaymentConfigured()) {
     return res.status(503).json({ success: false, error: "Payments are unavailable right now. No charge was initiated." });
   }
   let observedMac;
@@ -67,17 +71,23 @@ router.post("/payments/initiate", async (req, res) => {
 });
 
 router.get("/payments/status/:transactionId", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!/^FASTNET_V2_[0-9a-f-]{36}$/.test(req.params.transactionId)) {
+    return res.status(404).json({ success: false, error: "Payment not found. Contact support for older purchases." });
+  }
   try {
     const payment = await prisma.payment.findUnique({
       where: { transactionId: req.params.transactionId },
-      select: { id: true, status: true, mpesaRef: true, expiresAt: true },
+      select: { id: true, status: true, expiresAt: true },
     });
     if (!payment) return res.status(404).json({ success: false, error: "Payment not found" });
     const access = await prisma.accessProvisioning.findUnique({
       where: { paymentId: payment.id }, select: { status: true },
     });
-    return res.json({ success: true, data: { status: payment.status, mpesaRef: payment.mpesaRef,
-      expiresAt: payment.expiresAt, accessStatus: String(access?.status || "pending").toLowerCase() } });
+    let accessStatus = String(access?.status || "pending").toLowerCase();
+    if (accessStatus === "active" && (!payment.expiresAt || payment.expiresAt <= new Date())) accessStatus = "expiring";
+    return res.json({ success: true, data: { status: payment.status,
+      expiresAt: payment.expiresAt, accessStatus } });
   } catch (_) {
     logger.error("Payment status unavailable");
     return res.status(503).json({ success: false, error: "Payment status unavailable" });

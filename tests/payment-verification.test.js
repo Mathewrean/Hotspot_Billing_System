@@ -26,22 +26,31 @@ function load(modulePath, overrides, returnExports = false) {
 }
 
 function response() {
-  return { code: 200, body: null, status(n) { this.code = n; return this; }, json(x) { this.body = x; return this; } };
+  return { code: 200, body: null, set() { return this; }, status(n) { this.code = n; return this; }, json(x) { this.body = x; return this; } };
 }
 
 const logger = { warn() {}, error() {} };
 test("initiation accepts a listed server amount only for an observed client device", async (t) => {
   const old = process.env.FASTNET_ACCESS_PROVISIONING_ENABLED;
+  const oldEnvironment = process.env.MPESA_ENV;
+  const oldLiveFlag = process.env.FASTNET_ALLOW_LIVE_PAYMENTS;
+  t.after(() => {
+    if (oldEnvironment == null) delete process.env.MPESA_ENV; else process.env.MPESA_ENV = oldEnvironment;
+    if (oldLiveFlag == null) delete process.env.FASTNET_ALLOW_LIVE_PAYMENTS; else process.env.FASTNET_ALLOW_LIVE_PAYMENTS = oldLiveFlag;
+  });
+  process.env.MPESA_ENV = "sandbox";
+  delete process.env.FASTNET_ALLOW_LIVE_PAYMENTS;
   t.after(() => { if (old == null) delete process.env.FASTNET_ACCESS_PROVISIONING_ENABLED;
     else process.env.FASTNET_ACCESS_PROVISIONING_ENABLED = old; });
   process.env.FASTNET_ACCESS_PROVISIONING_ENABLED = "true";
-  let sent, created, observed = mac, stored;
+  let sent, created, observed = mac, stored, routerReady = true, access = "PENDING";
   const handlers = load("../routes/mpesaRoutes", {
     "../config/prismaClient": { payment: {
       create: async ({ data }) => { created = data; },
       updateMany: async (input) => { stored = input; return { count: 1 }; },
       findUnique: async () => ({ id: 1, status: "completed", mpesaRef: checkout, expiresAt: new Date() }),
-    }, accessProvisioning: { findUnique: async () => ({ status: "PENDING" }) }},
+    }, accessProvisioning: { findUnique: async () => ({ status: access }) }},
+    "../services/accessProvisioningRouter": { provisioningRouterConfigured: () => routerReady },
     "../services/paymentDeviceIdentity": { resolvePaymentClientIp: () => "192.0.2.20" },
     "../config/mikrotik": { resolveObservedHotspotMac: async () => observed },
     "../config/mpesa": { isPaymentConfigured: () => true, stkPush: async (...a) => {
@@ -60,6 +69,13 @@ test("initiation accepts a listed server amount only for an observed client devi
   assert.equal((await initiate(req, response())).code, 503);
   assert.equal(sent, undefined);
   process.env.FASTNET_ACCESS_PROVISIONING_ENABLED = "true";
+  routerReady = false;
+  assert.equal((await initiate(req, response())).code, 503);
+  routerReady = true;
+  process.env.MPESA_ENV = "production";
+  assert.equal((await initiate(req, response())).code, 503);
+  assert.equal(sent, undefined);
+  process.env.MPESA_ENV = "sandbox";
   assert.equal((await initiate(req, response())).code, 200);
   assert.equal(created.macAddress, mac);
   assert.equal(created.amount, 15);
@@ -69,6 +85,9 @@ test("initiation accepts a listed server amount only for an observed client devi
   const status = await handlers["/payments/status/:transactionId"]({ params: { transactionId: trans } }, response());
   assert.equal(status.body.data.status, "completed");
   assert.equal(status.body.data.accessStatus, "pending");
+  assert.equal(status.body.data.mpesaRef, undefined);
+  access = "ACTIVE";
+  assert.equal((await handlers["/payments/status/:transactionId"]({ params: { transactionId: trans } }, response())).body.data.accessStatus, "expiring");
 });
 
 test("provider verification and one atomic claim are required before access enqueue", async () => {

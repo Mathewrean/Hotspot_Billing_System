@@ -10,6 +10,15 @@ function normalizeMac(value) {
   return mac;
 }
 
+function provisioningRouterConfigured(env = process.env) {
+  const port = Number(env.FASTNET_PROVISIONING_TLS_PORT || 8729);
+  const server = env.FASTNET_PROVISIONING_HOTSPOT_SERVER;
+  return env.MIKROTIK_ENABLED === "true" && Boolean(env.MIKROTIK_HOST) &&
+    Boolean(env.MIKROTIK_USER) && Boolean(env.MIKROTIK_PASSWORD) &&
+    Number.isInteger(port) && port > 0 && port <= 65535 &&
+    typeof server === "string" && /^[a-zA-Z0-9_.-]{1,64}$/.test(server) && server.toLowerCase() !== "all";
+}
+
 function createProvisioningRouter({ env = process.env, clientFactory } = {}) {
   const server = env.FASTNET_PROVISIONING_HOTSPOT_SERVER;
   const makeClient = clientFactory || (() => {
@@ -22,7 +31,7 @@ function createProvisioningRouter({ env = process.env, clientFactory } = {}) {
     const { RouterOSAPI } = require("node-routeros");
     return new RouterOSAPI({
       host: env.MIKROTIK_HOST, user: env.MIKROTIK_USER, password: env.MIKROTIK_PASSWORD,
-      port, tls: { rejectUnauthorized: true }, timeout: 5,
+      port, tls: { rejectUnauthorized: true, servername: env.MIKROTIK_HOST }, timeout: 5,
     });
   });
 
@@ -92,4 +101,4 @@ function createProvisioningRouter({ env = process.env, clientFactory } = {}) {
   return { grant, revoke };
 }
 
-module.exports = { normalizeMac, createProvisioningRouter };
+module.exports = { normalizeMac, createProvisioningRouter, provisioningRouterConfigured };
