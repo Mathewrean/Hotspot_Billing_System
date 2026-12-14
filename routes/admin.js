@@ -300,6 +300,7 @@ const { createCollector } = require("../services/networkOperations");
 const { openAccounting } = require("../services/networkAccounting");
 const { RouterOSAPI } = require("../config/mikrotik");
 const { readFileSync } = require("node:fs");
+const { readSnapshot, mergeAccessPoints } = require("../services/accessPointInventory");
 
 function readNetworkMapping(value) {
   try {
@@ -334,7 +335,14 @@ router.get("/network/overview", authMiddleware, async (_req, res) => {
   try {
     const overview = await collectNetworkOverview();
     if (!overview) return res.status(503).json({ success: false, error: "Router monitoring is unavailable or disabled." });
-    const data = { ...overview, nodes: overview.nodes.map((n) => ({ ...n })), warnings: [...overview.warnings] };
+    let data = { ...overview, nodes: overview.nodes.map((n) => ({ ...n })), warnings: [...overview.warnings] };
+    if (process.env.NETWORK_OPS_AP_SNAPSHOT_FILE) {
+      try {
+        data = mergeAccessPoints(data, readSnapshot(process.env.NETWORK_OPS_AP_SNAPSHOT_FILE));
+      } catch {
+        data.warnings.push("The configured AP controller snapshot is invalid or unavailable.");
+      }
+    }
     const file = process.env.NETWORK_OPS_ACCOUNTING_DB;
     if (file) {
       let ledger;
@@ -348,8 +356,14 @@ router.get("/network/overview", authMiddleware, async (_req, res) => {
             macAddress: { in: addresses, mode: "insensitive" } },
           select: { macAddress: true, transactionId: true },
         }) : [];
+        const paymentsByEndpoint = new Map();
+        for (const payment of payments) {
+          const key = payment.macAddress.toUpperCase();
+          if (!paymentsByEndpoint.has(key)) paymentsByEndpoint.set(key, []);
+          paymentsByEndpoint.get(key).push(payment);
+        }
         for (const node of endpoints) {
-          const matching = payments.filter((p) => p.macAddress.toUpperCase() === node.label);
+          const matching = paymentsByEndpoint.get(node.label) ?? [];
           Object.assign(node, ledger.metrics(node.label, matching.length === 1 ? matching[0].transactionId : null));
         }
         data.warnings = data.warnings.filter((w) => !w.startsWith("Lifetime and paid"));

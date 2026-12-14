@@ -12,6 +12,12 @@ test("admin-only HTTP route returns live and persistent counters, withholding am
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fastnet-accounting-test-"));
   const file = path.join(temp, "accounting.sqlite");
   const address = "02:00:00:00:00:20";
+  const apMac = "02:00:00:00:00:01";
+  const snapshot = path.join(temp, "observations.json");
+  fs.writeFileSync(snapshot, JSON.stringify({ version: 1, accessPoints: [
+    { managementMac: apMac, observedAt: Date.now(), clients: [address] },
+  ] }), { mode: 0o600 });
+  process.env.NETWORK_OPS_AP_SNAPSHOT_FILE = snapshot;
   const endpoint = "/api/admin/network/overview";
   const fake = "fastnet-synthetic-signing-key-never-used-in-production";
   const { openAccounting } = require("../services/networkAccounting");
@@ -57,11 +63,17 @@ test("admin-only HTTP route returns live and persistent counters, withholding am
     const res = await get("admin");
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("cache-control"), "no-store");
-    const node = (await res.json()).data.nodes[1];
+    const { data } = await res.json();
+    assert.deepEqual(data.links.find(link => link.to === "endpoint:" + address),
+      { from: "infra:" + apMac, to: "endpoint:" + address, kind: "associated" });
+    const node = data.nodes.find(node => node.id === "endpoint:" + address);
     assert.deepEqual([node.sessionUploadBytes, node.lifetimeUploadBytes, node.paidTransactionUploadBytes],
       ["1", "17", "17"]);
     payments.push({ macAddress: address, transactionId: "overlapping-order" });
-    assert.equal((await (await get("admin")).json()).data.nodes[1].paidTransactionUploadBytes, null);
+    assert.equal((await (await get("admin")).json()).data.nodes
+      .find(node => node.id === "endpoint:" + address).paidTransactionUploadBytes, null);
+    fs.writeFileSync(snapshot, "invalid JSON");
+    assert.match((await (await get("admin")).json()).data.warnings.join(" "), /snapshot is invalid/);
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(temp, { recursive: true });

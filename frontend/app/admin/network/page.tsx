@@ -96,7 +96,22 @@ function Overview() {
     }
   }, [refresh, autoRefresh])
 
+  const [apFilter, setApFilter] = useState("")
+  const [search, setSearch] = useState("")
+  const [devicePage, setDevicePage] = useState(0)
   const labels = new Map(data?.nodes.map(node => [node.id, node.label]) ?? [])
+  const upstream = new Map(data?.links.map(link => [link.to, labels.get(link.from)]))
+  const term = search.trim().toLowerCase()
+  const filtered = data?.nodes.filter(node => !term || node.label.toLowerCase().includes(term) || node.kind.includes(term)) ?? []
+  const page = Math.min(devicePage, Math.max(0, Math.ceil(filtered.length / 50) - 1))
+  const aps = data?.nodes.filter(node => node.kind === "ap") ?? []
+  const activeAp = aps.some(ap => ap.id === apFilter) ? apFilter : ""
+  const apClients = new Set(data?.links.filter(link => link.kind === "associated" && link.from === activeAp).map(link => link.to))
+  const endpoints = data?.nodes.filter(node => node.kind === "endpoint") ?? []
+  const scope = activeAp ? endpoints.filter(node => apClients.has(node.id)) : endpoints
+  const renderedNodes = scope.length > 60 && !activeAp ? [] : scope.slice(0, 60)
+  const topology = data ? { ...data,
+    nodes: [...data.nodes.filter(node => node.kind !== "endpoint"), ...renderedNodes] } : null
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
     <Link href="/admin" className="underline">Back to admin</Link>
     <header className="flex flex-wrap justify-between gap-3">
@@ -112,19 +127,35 @@ function Overview() {
       <p>Observation time: <time dateTime={data.observedAt}>{Number.isNaN(Date.parse(data.observedAt)) ? "Unknown" : new Date(data.observedAt).toLocaleString()}</time></p>
       {data.warnings.length > 0 && <aside className="border p-4" aria-label="Observation warnings"><ul className="list-disc pl-5">{data.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
       {data.nodes.length === 0 && <p>No nodes were reported in this snapshot.</p>}
-      {data.nodes.length > 0 && <Topology data={data} />}
+      {topology && data.nodes.length > 0 && <>
+        {aps.length > 0 && <label className="flex flex-wrap items-center gap-2">Map focus
+          <select className="border p-2" value={activeAp} onChange={e => setApFilter(e.target.value)}>
+            <option value="">All access points</option>
+            {aps.map(ap => <option key={ap.id} value={ap.id}>{ap.label}</option>)}
+          </select>
+        </label>}
+        {scope.length > renderedNodes.length && <p className="text-sm">{!activeAp
+          ? "Showing infrastructure only. Choose an access point to see its clients."
+          : "Showing the first 60 clients on this access point."} All observed devices remain available in the table.</p>}
+        <Topology data={topology} />
+      </>}
       <section className="space-y-3" aria-labelledby="network-devices">
         <h2 id="network-devices" className="text-xl font-bold">Observed devices</h2>
         <p className="text-sm">Counters are bytes, not rates. Unknown means the source did not report a value; 0 means it reported zero. Columns reflect distinct sources and must not be added together. “Observed” does not confirm current reachability.</p>
+        <label className="flex flex-wrap items-center gap-2">Filter devices
+          <input className="border p-2" type="search" value={search} onChange={e => { setSearch(e.target.value); setDevicePage(0) }} placeholder="Name, MAC, or device type" />
+        </label>
+        {filtered.length === 0 && <p>No matching devices.</p>}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Device counter table">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">Devices and traffic counters in bytes</caption>
-            <thead><tr>{["Device", "Type", "State", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2">{label}</th>)}</tr></thead>
+            <thead><tr>{["Device", "Type", "State", "Connected via", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2">{label}</th>)}</tr></thead>
             <tbody>
-              {data.nodes.map(node => <tr key={node.id}>
+              {filtered.slice(page * 50, page * 50 + 50).map(node => <tr key={node.id}>
                 <th scope="row" className="border p-2 break-all">{node.label}</th>
                 <td className="border p-2">{node.kind}</td>
                 <td className="border p-2">{node.status}</td>
+                <td className="border p-2">{upstream.get(node.id) ?? "Unknown"}</td>
                 {counterPairs.map(([label, first, second]) => <td key={label} className="border p-2 whitespace-nowrap">
                   <div>{label === "Interface RX / TX" ? "RX" : "Up"}: {counter(node[first])}</div>
                   <div>{label === "Interface RX / TX" ? "TX" : "Down"}: {counter(node[second])}</div>
@@ -133,12 +164,18 @@ function Overview() {
             </tbody>
           </table>
         </div>
+        {filtered.length > 50 && <nav aria-label="Device pages" className="flex flex-wrap items-center gap-3">
+          <button type="button" className="border p-2 disabled:opacity-50" disabled={!page} onClick={() => setDevicePage(page - 1)}>Previous</button>
+          <span>{page * 50 + 1}–{Math.min((page + 1) * 50, filtered.length)} of {filtered.length}</span>
+          <button type="button" className="border p-2 disabled:opacity-50" disabled={(page + 1) * 50 >= filtered.length} onClick={() => setDevicePage(page + 1)}>Next</button>
+        </nav>}
       </section>
       <section aria-labelledby="network-links">
         <h2 id="network-links" className="mb-2 text-xl font-bold">Logical links</h2>
         {data.links.length === 0 ? <p>No links were reported.</p> : <ul className="list-disc break-words pl-5">
-          {data.links.map(({ from, to, kind }, i) => <li key={i}>{labels.get(from) ?? "Unknown node"} → {labels.get(to) ?? "Unknown node"} ({kind})</li>)}
+          {data.links.slice(0, 100).map(({ from, to, kind }, i) => <li key={i}>{labels.get(from) ?? "Unknown node"} → {labels.get(to) ?? "Unknown node"} ({kind})</li>)}
         </ul>}
+        {data.links.length > 100 && <p className="pt-2 text-sm">Showing 100 of {data.links.length} links. Use the device table to look up individual connections.</p>}
       </section>
     </>}
   </main>

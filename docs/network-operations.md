@@ -73,3 +73,37 @@ Do not ingest shared network traffic or packet payloads.
 Use Node 22.13+ and run `node --test tests/network-operations*.test.cjs` from the
 repository root. Synthetic records are used; the tests do not contact a router
 or M-Pesa. No deployment setup or migration is run by the test.
+
+## Mixed-vendor access points on one network
+
+The MikroTik RB owns gateway and billing-session observations. New access
+points can contribute topology observations without changes to the ledger or to
+the UI: integrate each supported controller using its authenticated, read-only
+management interface, then combine the observations into one normalized file
+for this gateway/site. Configure the absolute path via
+`NETWORK_OPS_AP_SNAPSHOT_FILE`. Keep the file outside Git, not writable by group
+or others, and readable only by the required operator and FastNet service.
+The exporter should write an atomic replacement, not truncate the current file
+in place. This contract is implemented; vendor-specific exporters are not yet
+included. The existing MikroTik neighbor/CAPsMAN path works without this file.
+
+The JSON is an object with integer `version: 1` and an `accessPoints` array.
+Each row has a stable unique `managementMac` (not a radio BSSID), optional
+`label`, integer `observedAt` (Unix milliseconds), and `clients` (a list of
+observed colon-separated MACs). Optional `uplinkUploadBytes` and
+`uplinkDownloadBytes` must be decimal strings representing totals in the AP's
+direction from a trusted dedicated measurement source, never added to the
+gateway counters. At most 128 APs and 10,000 associations may be sent per
+snapshot; these are input limits, not tested production capacity. APs with
+stale observations retain their label but lose their controller-supplied
+counter and client links. If multiple fresh sources claim the same client on
+different APs, its AP link is suppressed rather than guessed.
+
+The 3D map can focus on an AP, and device search and table pages keep large
+inventories navigable. The current rollout is one gateway/site. Keep APs
+bridging the managed client network back to the gateway when per-client billing
+is required. If an extender puts clients behind its own NAT, first validate
+how client identities and accounting will be reported; the AP association alone
+cannot establish paid usage. Before multiple sites/gateways, namespace device
+observations by site and review collector scheduling, data retention and
+accounting storage; do not reuse the single-site import across sites.
