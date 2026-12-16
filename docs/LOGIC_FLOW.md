@@ -48,7 +48,7 @@ Node.js Backend (Express)
 |---|---|---|
 | `PORT` | `5000` | Backend server port |
 | `NODE_ENV` | `production` | Node environment |
-| `DATABASE_URL` | `postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true` | Supabase PostgreSQL connection string |
+| `DATABASE_URL` | `postgresql://dbuser:dbpassword@localhost:5432/dbname` | Local example; use a private connection URL for a hosted database |
 | `JWT_SECRET` | `your-secure-random-jwt-secret` | JWT signing secret |
 | `ADMIN_USERNAME` | `mathew_admin` | Primary admin username |
 | `ADMIN_PASSWORD` | `29541227006` | Primary admin password |
@@ -636,11 +636,11 @@ If `MIKROTIK_ENABLED=false` or router is unreachable, all functions return succe
    # Edit .env with your values
    ```
 
-4. **Set up database (Supabase):**
+4. **Set up the database (local PostgreSQL or Supabase):**
    ```bash
-   # Update .env with Supabase DATABASE_URL (see .env.example for format)
+   # Replace this example with your actual local or hosted DATABASE_URL in .env
    # Must include ?pgbouncer=true for pooler compatibility
-   DATABASE_URL=postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true
+   DATABASE_URL=postgresql://dbuser:dbpassword@localhost:5432/dbname
 
    npx prisma generate
 
@@ -694,7 +694,7 @@ If `MIKROTIK_ENABLED=false` or router is unreachable, all functions return succe
    |----------|-------|
    | `NODE_ENV` | `production` |
    | `PORT` | `10000` |
-   | `DATABASE_URL` | `postgresql://postgres.vbulozklwemfwlsunhho:29541227006m@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true` |
+   | `DATABASE_URL` | `postgresql://dbuser:dbpassword@localhost:5432/dbname` |
    | `JWT_SECRET` | `<generate-strong-secret>` |
    | `ADMIN_USERNAME` | `mathew_admin` |
    | `ADMIN_PASSWORD` | `29541227006` |

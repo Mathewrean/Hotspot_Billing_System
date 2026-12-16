@@ -179,8 +179,10 @@ Create a `.env` file with the following variables:
 PORT=5000
 NODE_ENV=production
 
-# Database (PostgreSQL)
-DATABASE_URL=postgresql://user:password@localhost:5432/wifi_billing
+# Database (PostgreSQL; example for an app on the host)
+# For Docker Compose with its bundled database, use db instead of localhost.
+# Set your actual credentials in .env and never commit that file.
+DATABASE_URL=postgresql://dbuser:dbpassword@localhost:5432/dbname
 
 # Security
 JWT_SECRET=your-secure-random-jwt-secret-here
