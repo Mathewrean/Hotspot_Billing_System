@@ -34,7 +34,7 @@ test("admin-only HTTP route returns live and persistent counters, withholding am
     const filename = require.resolve(relative);
     require.cache[filename] = { id: filename, filename, loaded: true, exports };
   }
-  const payments = [{ macAddress: address, transactionId: "test-order" }];
+  const payments = [{ macAddress: address, transactionId: "test-order", amount: 20 }];
   mock("../config/prismaClient", { payment: { findMany: async () => payments } });
   mock("../src/logger", {});
   let routerCalls = 0;
@@ -69,6 +69,9 @@ test("admin-only HTTP route returns live and persistent counters, withholding am
     const node = data.nodes.find(node => node.id === "endpoint:" + address);
     assert.deepEqual([node.sessionUploadBytes, node.lifetimeUploadBytes, node.paidTransactionUploadBytes],
       ["1", "17", "17"]);
+    assert.equal(node.planAdvertisedMbps, 4);
+    assert.equal(data.accountedNetwork.downloadBytes, "30");
+    assert.equal(data.wan.downloadBps, null);
     payments.push({ macAddress: address, transactionId: "overlapping-order" });
     assert.equal((await (await get("admin")).json()).data.nodes
       .find(node => node.id === "endpoint:" + address).paidTransactionUploadBytes, null);

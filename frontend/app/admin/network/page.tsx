@@ -9,12 +9,73 @@ import { apiClient, type NetworkNode, type NetworkOverview } from "@/lib/api"
 const counterPairs = [
   ["Observed", "uploadBytes", "downloadBytes"],
   ["Interface RX / TX", "interfaceRxBytes", "interfaceTxBytes"],
-  ["Session", "sessionUploadBytes", "sessionDownloadBytes"],
+  ["Current session", "sessionUploadBytes", "sessionDownloadBytes"],
   ["Lifetime", "lifetimeUploadBytes", "lifetimeDownloadBytes"],
   ["Paid transaction", "paidTransactionUploadBytes", "paidTransactionDownloadBytes"],
 ] as const
-const counter = (bytes?: string | null) =>
-  bytes != null && /^\d+$/.test(bytes) ? bytes.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "Unknown"
+const number = (value?: string | null) =>
+  typeof value === "string" && /^\d{1,40}$/.test(value) ? BigInt(value) : null
+
+function scaled(value: bigint, base: bigint, units: string[]) {
+  let divisor = 1n
+  let unit = 0
+  while (unit < units.length - 1 && value >= divisor * base) {
+    divisor *= base
+    unit++
+  }
+  if (!unit) return `${value.toLocaleString()} ${units[unit]}`
+  const hundredths = (value * 100n + divisor / 2n) / divisor
+  const digits = (hundredths % 100n).toString().padStart(2, "0").replace(/0+$/, "")
+  return `${(hundredths / 100n).toLocaleString()}${digits ? "." + digits : ""} ${units[unit]}`
+}
+const counter = (value?: string | null) => {
+  const n = number(value)
+  return n === null ? "Unknown" : scaled(n, 1024n, ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"])
+}
+const speed = (value?: string | null) => {
+  const n = number(value)
+  return n === null ? "Unknown" : scaled(n, 1000n, ["bps", "kbps", "Mbps", "Gbps", "Tbps", "Pbps", "Ebps"])
+}
+const combined = (up?: string | null, down?: string | null) => {
+  const a = number(up), b = number(down)
+  return counter(a === null || b === null ? null : (a + b).toString())
+}
+const observationTime = (value: string) =>
+  Number.isNaN(Date.parse(value)) ? "Unknown" : new Date(value).toLocaleString()
+
+function TrafficSummary({ data }: { data: NetworkOverview }) {
+  const wan = data.wan
+  const ledger = data.accountedNetwork
+  return <section aria-labelledby="traffic-title" className="space-y-3">
+    <h2 id="traffic-title" className="text-xl font-bold">Traffic and usage</h2>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <article className="fastnet-panel p-4"><h3 className="font-semibold">Live internet speed</h3>
+        <p className="mt-2">Down: <strong>{speed(wan?.downloadBps)}</strong></p>
+        <p>Up: <strong>{speed(wan?.uploadBps)}</strong></p>
+        <p className="mt-2 text-sm text-muted-foreground">{wan?.sampleWindowSeconds == null
+          ? "Needs two comparable router readings."
+          : `Average over ${Math.round(wan.sampleWindowSeconds)} seconds${wan.interface ? " on " + wan.interface : ""}.`}</p>
+      </article>
+      <article className="fastnet-panel p-4"><h3 className="font-semibold">Configured internet plan</h3>
+        <p className="mt-2">Down: <strong>{speed(wan?.plannedDownloadBps)}</strong></p>
+        <p>Up: <strong>{speed(wan?.plannedUploadBps)}</strong></p>
+        <p className="mt-2 text-sm text-muted-foreground">Operator-entered ISP speeds, not a speed test or a link rate.</p>
+      </article>
+      <article className="fastnet-panel p-4"><h3 className="font-semibold">Router WAN counters</h3>
+        <p className="mt-2">Down: <strong>{counter(wan?.downloadBytes)}</strong></p>
+        <p>Up: <strong>{counter(wan?.uploadBytes)}</strong></p>
+        <p className="mt-2 text-sm text-muted-foreground">Since the WAN counters last reset. This is not lifetime usage.</p>
+      </article>
+      <article className="fastnet-panel p-4"><h3 className="font-semibold">Lifetime accounted usage</h3>
+        <p className="mt-2 text-lg font-bold">{combined(ledger?.uploadBytes, ledger?.downloadBytes)}</p>
+        <p className="text-sm">Down: {counter(ledger?.downloadBytes)} · Up: {counter(ledger?.uploadBytes)}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{ledger
+          ? `Imported sessions only. Latest record: ${observationTime(ledger.latestRecordAt)}.`
+          : "Requires imported accounting records."}</p>
+      </article>
+    </div>
+  </section>
+}
 
 function Topology({ data }: { data: NetworkOverview }) {
   const [yaw, setYaw] = useState(20)
@@ -125,6 +186,7 @@ function Overview() {
     </div>
     {state === "ready" && data && <>
       <p>Observation time: <time dateTime={data.observedAt}>{Number.isNaN(Date.parse(data.observedAt)) ? "Unknown" : new Date(data.observedAt).toLocaleString()}</time></p>
+      <TrafficSummary data={data} />
       {data.warnings.length > 0 && <aside className="fastnet-panel p-4" aria-label="Observation warnings"><ul className="list-disc pl-5">{data.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
       {data.nodes.length === 0 && <p>No nodes were reported in this snapshot.</p>}
       {topology && data.nodes.length > 0 && <>
@@ -141,21 +203,23 @@ function Overview() {
       </>}
       <section className="space-y-3" aria-labelledby="network-devices">
         <h2 id="network-devices" className="text-xl font-bold">Observed devices</h2>
-        <p className="text-sm">Counters are bytes, not rates. Unknown means the source did not report a value; 0 means it reported zero. Columns reflect distinct sources and must not be added together. “Observed” does not confirm current reachability.</p>
+        <p className="text-sm">Live speed is an average between two readings. Session data covers active authenticated sessions; lifetime and paid usage come from imported accounting. Package speed is advertised, not verified as enforced. Unknown is not zero. Do not add counters across sources.</p>
         <label className="flex flex-wrap items-center gap-2">Filter devices
           <input className="rounded-md border bg-card p-2 text-foreground" type="search" value={search} onChange={e => { setSearch(e.target.value); setDevicePage(0) }} placeholder="Name, MAC, or device type" />
         </label>
         {filtered.length === 0 && <p>No matching devices.</p>}
         <div className="fastnet-panel max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Device counter table">
           <table className="w-full min-w-[45rem] border-collapse text-left text-sm">
-            <caption className="sr-only">Devices and traffic counters in bytes</caption>
-            <thead className="bg-muted"><tr>{["Device", "Type", "State", "Connected via", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2 text-foreground">{label}</th>)}</tr></thead>
+            <caption className="sr-only">Devices, measured speeds and traffic counters</caption>
+            <thead className="bg-muted"><tr>{["Device", "Type", "State", "Connected via", "Live speed (Up / Down)", "Advertised package", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2 text-foreground">{label}</th>)}</tr></thead>
             <tbody>
               {filtered.slice(page * 50, page * 50 + 50).map(node => <tr key={node.id}>
                 <th scope="row" className="border p-2 break-all">{node.label}</th>
                 <td className="border p-2 text-foreground">{node.kind}</td>
                 <td className="border p-2 text-foreground">{node.status}</td>
                 <td className="border p-2 text-foreground">{upstream.get(node.id) ?? "Unknown"}</td>
+                <td className="border p-2 whitespace-nowrap"><div>Up: {speed(node.liveUploadBps)}</div><div>Down: {speed(node.liveDownloadBps)}</div></td>
+                <td className="border p-2 whitespace-nowrap">{node.planAdvertisedMbps == null ? "Unknown" : `${node.planAdvertisedMbps} Mbps`}</td>
                 {counterPairs.map(([label, first, second]) => <td key={label} className="border p-2 whitespace-nowrap">
                   <div>{label === "Interface RX / TX" ? "RX" : "Up"}: {counter(node[first])}</div>
                   <div>{label === "Interface RX / TX" ? "TX" : "Down"}: {counter(node[second])}</div>

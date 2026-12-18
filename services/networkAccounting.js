@@ -56,6 +56,16 @@ function openAccounting(file, { readOnly = true } = {}) {
     }
   }
 
+  function networkTotals() {
+    let upload = 0n, download = 0n, since = null;
+    for (const row of db.prepare("SELECT upload,download,stamp FROM accounting_session").iterate()) {
+      upload += BigInt(row.upload);
+      download += BigInt(row.download);
+      since = since === null ? row.stamp : Math.max(since, row.stamp);
+    }
+    return since === null ? null : { uploadBytes: upload.toString(), downloadBytes: download.toString(), latestRecordAt: new Date(since).toISOString() };
+  }
+
   function metrics(endpoint, activePayment) {
     const rows = db.prepare("SELECT payment,upload,download FROM accounting_session WHERE endpoint=?")
       .all(mac(endpoint));
@@ -64,7 +74,7 @@ function openAccounting(file, { readOnly = true } = {}) {
     return { lifetimeUploadBytes: lifetime.upload, lifetimeDownloadBytes: lifetime.download,
       paidTransactionUploadBytes: paid.upload, paidTransactionDownloadBytes: paid.download };
   }
-  return { record, metrics, close: () => db.close() };
+  return { record, metrics, networkTotals, close: () => db.close() };
 }
 
 module.exports = { openAccounting };

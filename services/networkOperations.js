@@ -2,11 +2,12 @@
 
 const SOURCES = Object.freeze({
   hosts: ["/ip/hotspot/host/print", "=.proplist=mac-address"],
-  sessions: ["/ip/hotspot/active/print", "=.proplist=.id,mac-address,bytes-in,bytes-out"],
+  sessions: ["/ip/hotspot/active/print", "=.proplist=.id,mac-address,bytes-in,bytes-out,uptime"],
   neighbors: ["/ip/neighbor/print", "=.proplist=mac-address,identity,interface"],
   wifi: ["/interface/wifi/registration-table/print", "=.proplist=interface,mac-address"],
   capsman: ["/caps-man/registration-table/print", "=.proplist=interface,mac-address"],
-  interfaces: ["/interface/print", "=stats=", "=.proplist=name,rx-byte,tx-byte"],
+  system: ["/system/resource/print", "=.proplist=uptime"],
+  interfaces: ["/interface/print", "=stats=", "=.proplist=.id,name,rx-byte,tx-byte"],
 });
 const mac = (value) => typeof value === "string" && /^([\da-f]{2}:){5}[\da-f]{2}$/i.test(value)
   ? value.toUpperCase() : null;
@@ -19,6 +20,86 @@ const label = (value, fallback) => typeof value === "string" && value.trim()
   ? value.trim().slice(0, 100) : fallback;
 const sum = (values) => values.length && values.every((v) => v !== null)
   ? values.reduce((a, b) => a + BigInt(b), 0n).toString() : null;
+
+// RouterOS commonly returns unit strings; older versions may include a clock.
+function uptimeSeconds(value) {
+  if (typeof value !== "string") return null;
+  const match = /^(?:(\d+)w)?(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(value);
+  const clock = /^(?:(\d+)w)?(?:(\d+)d)?(\d+):(\d{2}):(\d{2})$/.exec(value);
+  const parts = match?.slice(1) ?? clock?.slice(1);
+  if (!parts?.some(Boolean)) return null;
+  const seconds = parts.reduce((total, part, i) => total + Number(part ?? 0) * [604800,86400,3600,60,1][i], 0);
+  return Number.isSafeInteger(seconds) ? seconds : null;
+}
+
+function sameClock(before, after, elapsed) {
+  return before !== null && after !== null && after >= before &&
+    Math.abs((after - before) * 1000 - elapsed) <= 4000;
+}
+
+function bytesRate(before, after, elapsed) {
+  if (before == null || after == null || !Number.isSafeInteger(elapsed) || elapsed < 1000 || elapsed > 90_000) return null;
+  const delta = BigInt(after) - BigInt(before);
+  return delta < 0n ? null : (delta * 8000n / BigInt(elapsed)).toString();
+}
+
+function sessionGroups(sessions) {
+  const groups = new Map(), seen = new Set();
+  for (const row of sessions ?? []) {
+    const address = mac(row["mac-address"]), session = row[".id"];
+    if (!address || typeof session !== "string" || !session || seen.has(session)) continue;
+    seen.add(session);
+    if (!groups.has(address)) groups.set(address, []);
+    groups.get(address).push(row);
+  }
+  return groups;
+}
+
+function attachRates(view, current, previous, flags) {
+  const elapsed = (source) => current.stamps[source] - previous?.stamps[source];
+  const sameRouter = previous && sameClock(uptimeSeconds(previous.system?.[0]?.uptime),
+    uptimeSeconds(current.system?.[0]?.uptime), elapsed("system"));
+  const oldGroups = sessionGroups(previous?.sessions), groups = sessionGroups(current.sessions);
+  const wanName = flags?.uplink;
+  const port = wanName && current.interfaces?.find((x) => x.name === wanName);
+  const oldPort = wanName && previous?.interfaces?.find((x) => x.name === wanName);
+  const stablePort = sameRouter && typeof port?.[".id"] === "string" && port[".id"] === oldPort?.[".id"];
+
+  for (const node of view.nodes) {
+    node.liveUploadBps = node.liveDownloadBps = null;
+    if (node.kind === "router" && stablePort) {
+      node.liveUploadBps = bytesRate(count(oldPort["tx-byte"]), count(port["tx-byte"]), elapsed("interfaces"));
+      node.liveDownloadBps = bytesRate(count(oldPort["rx-byte"]), count(port["rx-byte"]), elapsed("interfaces"));
+    }
+    if (node.kind !== "endpoint" || !sameRouter) continue;
+    const before = oldGroups.get(node.label), after = groups.get(node.label);
+    if (!before || !after || before.length !== after.length) continue;
+    const oldById = new Map(before.map((row) => [row[".id"], row]));
+    const windowMs = elapsed("sessions");
+    if (!after.every((row) => {
+      const old = oldById.get(row[".id"]);
+      return old && sameClock(uptimeSeconds(old.uptime), uptimeSeconds(row.uptime), windowMs);
+    })) continue;
+    for (const [property, key] of [["liveUploadBps", "bytes-in"], ["liveDownloadBps", "bytes-out"]]) {
+      // Check each session independently so a reset cannot be hidden by another user's traffic.
+      const deltas = after.map((row) => {
+        const a = count(oldById.get(row[".id"])[key]), b = count(row[key]);
+        return a == null || b == null || BigInt(b) < BigInt(a) ? null : (BigInt(b) - BigInt(a)).toString();
+      });
+      node[property] = bytesRate("0", sum(deltas), windowMs);
+    }
+  }
+  const router = view.nodes.find(({ kind }) => kind === "router");
+  view.wan = {
+    interface: wanName ?? null,
+    sampleWindowSeconds: stablePort && elapsed("interfaces") >= 1000 && elapsed("interfaces") <= 90_000
+      ? elapsed("interfaces") / 1000 : null,
+    plannedUploadBps: flags?.wanUploadBps ?? null,
+    plannedDownloadBps: flags?.wanDownloadBps ?? null,
+    uploadBps: router.liveUploadBps, downloadBps: router.liveDownloadBps,
+    uploadBytes: router.uploadBytes, downloadBytes: router.downloadBytes,
+  };
+}
 
 function buildOverview({ sessions, hosts, neighbors, interfaces, wifi, capsman, apMacs = [], apInterfaces = {}, apUplinks = {}, uplink }) {
   const ports = interfaces ?? [];
@@ -51,16 +132,7 @@ function buildOverview({ sessions, hosts, neighbors, interfaces, wifi, capsman, 
     });
     links.push({ from: "router", to: id, kind: "neighbor" });
   }
-  const endpoints = new Map();
-  const sessionKeys = new Set();
-  for (const row of sessions ?? []) {
-    const address = mac(row["mac-address"]);
-    const session = row[".id"];
-    if (!address || typeof session !== "string" || !session || sessionKeys.has(session)) continue;
-    sessionKeys.add(session);
-    if (!endpoints.has(address)) endpoints.set(address, []);
-    endpoints.get(address).push(row);
-  }
+  const endpoints = sessionGroups(sessions);
   for (const row of hosts ?? []) {
     const address = mac(row["mac-address"]);
     if (address && !endpoints.has(address)) endpoints.set(address, []);
@@ -105,29 +177,35 @@ function buildOverview({ sessions, hosts, neighbors, interfaces, wifi, capsman, 
 }
 
 function createCollector({ openClient, flags, now = Date.now }) {
-  let inflight, cached, refreshedAt;
+  let inflight, cached, refreshedAt, previous;
   return async () => {
     if (cached && now() - refreshedAt < 15000) return cached;
     if (inflight) return inflight;
     inflight = (async () => {
       const client = openClient();
-      if (!client) return null;
+      if (!client) { previous = undefined; return null; }
       try {
         await client.connect();
-        const observed = {};
+        const observed = { stamps: {} };
         for (const [key, command] of Object.entries(SOURCES)) {
           if ((key === "wifi" || key === "capsman") && !Object.keys(flags?.apInterfaces ?? {}).length) continue;
           try {
             const result = await client.write(command);
             observed[key] = Array.isArray(result) ? result : null;
+            observed.stamps[key] = now();
           } catch {
             observed[key] = null;
           }
         }
-        if (!["sessions", "hosts", "neighbors", "interfaces"].some((key) => Array.isArray(observed[key]))) return null;
+        if (!["sessions", "hosts", "neighbors", "interfaces"].some((key) => Array.isArray(observed[key]))) { previous = undefined; return null; }
         cached = buildOverview({ ...observed, ...flags });
+        attachRates(cached, observed, previous, flags);
+        previous = observed;
         refreshedAt = now();
         return cached;
+      } catch (error) {
+        previous = undefined;
+        throw error;
       } finally {
         try { await client.close(); } catch { /* no stale connection details in the response */ }
       }

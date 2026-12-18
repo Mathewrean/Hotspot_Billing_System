@@ -1,3 +1,4 @@
+const advertisedMbps = Object.freeze({ 10: 2, 15: 3, 20: 4, 30: 5 });
 const packages = Object.freeze({ 10: 1, 15: 4, 20: 12, 30: 24 });
 
 function amountInKes(value) {
@@ -19,4 +20,4 @@ function normalizeMac(value) {
   return mac;
 }
 
-module.exports = { amountInKes, packageHours, normalizeMac };
+module.exports = { advertisedMbps, amountInKes, packageHours, normalizeMac };

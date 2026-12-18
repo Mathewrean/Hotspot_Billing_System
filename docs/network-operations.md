@@ -107,3 +107,32 @@ how client identities and accounting will be reported; the AP association alone
 cannot establish paid usage. Before multiple sites/gateways, namespace device
 observations by site and review collector scheduling, data retention and
 accounting storage; do not reuse the single-site import across sites.
+
+
+## Traffic and usage panel
+
+- **Live internet speed** is average WAN throughput between two router samples
+  (TX upload, RX download), not the provisioned capacity. If known, enter your
+  ISP's advertised rates in bits/s via `NETWORK_OPS_WAN_UPLOAD_BPS` and
+  `NETWORK_OPS_WAN_DOWNLOAD_BPS`; FastNet does not run an active speed test.
+- **Live client speed** uses successive authenticated HotSpot session counters.
+  The first reading, missing uptime/counters, a replaced session, a counter
+  reset, a router reboot or a sampling gap over 90 seconds leaves the rate
+  unknown. Overlapping admin reads share one cached sample. The display does
+  not report RF link rates, identify people from MACs, or change router queues.
+- **Advertised package** is shown only for one matching, unexpired completed
+  purchase with a known price. It is not a confirmation of queue enforcement.
+- **Router WAN counters** reset when the router/interface resets and are not
+  lifetime totals. **Lifetime accounted usage** sums the imported ledger,
+  including recorded devices that are offline. It is not an ISP total. The
+  network ledger roll-up can lag imports by up to one minute. For large sites,
+  benchmark this pilot roll-up and add an incremental aggregate before running
+  it on a high-volume ledger.
+- **Current session** is the cumulative upload/download for an authenticated
+  HotSpot session (aggregated by device if several are active). Devices using
+  IP-binding bypass won't have this session telemetry unless a supported meter
+  is added. Paid-transaction and lifetime bytes retain the existing ledger
+  requirements. Do not add these figures together or bill from speed samples.
+
+Validate readings on a lab RB with known traffic in each direction before using
+them for operational decisions.

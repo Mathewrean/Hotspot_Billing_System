@@ -46,7 +46,7 @@ test("concurrent reads share a connection and collect only approved read calls",
   const [left, right] = await Promise.all([collect(), collect()]);
   assert.equal(left, right);
   assert.equal(await collect(), left);
-  assert.deepEqual(calls, ["/ip/hotspot/host/print", "/ip/hotspot/active/print", "/ip/neighbor/print", "/interface/print"]);
+  assert.deepEqual(calls, ["/ip/hotspot/host/print", "/ip/hotspot/active/print", "/ip/neighbor/print", "/system/resource/print", "/interface/print"]);
   assert.equal(opened, 1);
   assert.equal(closed, 1);
 });
@@ -69,5 +69,55 @@ test("accounting survives reconnects and ignores duplicate or late counters with
       paidTransactionUploadBytes: "9007199254741000", paidTransactionDownloadBytes: "22",
     });
     assert.equal(db.metrics(endpoint, undefined).paidTransactionUploadBytes, null);
+  } finally { db.close(); }
+});
+
+
+test("live WAN and endpoint rates use timed samples; reconnects, resets and stale samples stay unknown", async () => {
+  let time = 1_000_000, tick = 0;
+  const other = "02:00:00:00:00:22";
+  const collect = createCollector({
+    now: () => time, flags: { uplink: "wan", wanDownloadBps: "20000000" },
+    openClient() { return { async connect() {}, async close() {}, async write([cmd]) {
+      switch(cmd) {
+        case "/system/resource/print": return [{ uptime: (tick === 3 ? 5 : 900 + tick * 30) + "s" }];
+        case "/interface/print": return [{ ".id": "*A", name: "wan", "tx-byte": String(1_000_000 + tick * 150_000), "rx-byte": String(1_000_000 + tick * 3_750_000) }];
+        case "/ip/hotspot/active/print": return [
+          { ".id": "*20", "mac-address": endpoint, uptime: (tick >= 2 ? 2 : 100 + tick * 30) + "s", "bytes-in": String(50 + tick * 30_000), "bytes-out": String(80 + tick * 60_000) },
+          { ".id": "*21", "mac-address": other, uptime: (130 + tick * 30) + "s", "bytes-in": tick >= 2 ? "1" : "100", "bytes-out": "0" },
+        ];
+        default: return [];
+      }
+    } }; },
+  });
+  const node = (snap, address) => snap.nodes.find(n => n.label === address);
+  const initial = await collect();
+  assert.equal(initial.wan.downloadBps, null);
+  assert.equal(node(initial, endpoint).liveUploadBps, null);
+  time += 30_000; tick++;
+  const second = await collect();
+  assert.equal(await collect(), second);
+  assert.deepEqual([second.wan.uploadBps, second.wan.downloadBps, second.wan.plannedDownloadBps, second.wan.sampleWindowSeconds],
+    ["40000", "1000000", "20000000", 30]);
+  assert.deepEqual([node(second, endpoint).liveUploadBps, node(second, endpoint).liveDownloadBps], ["8000", "16000"]);
+  assert.equal(node(second, other).liveUploadBps, "0");
+  time += 30_000; tick++;
+  const third = await collect();
+  assert.equal(node(third, endpoint).liveUploadBps, null);
+  assert.equal(node(third, other).liveUploadBps, null);
+  assert.equal(node(third, other).liveDownloadBps, "0");
+  time += 30_000; tick++;
+  assert.equal((await collect()).wan.downloadBps, null);
+  time += 120_000; tick++;
+  assert.equal((await collect()).wan.downloadBps, null);
+});
+
+test("network lifetime accounting includes recorded offline devices without summing WAN or AP counters", () => {
+  const db = openAccounting(":memory:", {readOnly:false});
+  try {
+    assert.equal(db.networkTotals(), null);
+    db.record({collector:"RB", session:"l1", endpoint, stamp:1, upload:"9007199254740993", download:"150", closed:true});
+    db.record({collector:"RB", session:"l2", endpoint:ap, stamp:2, upload:"2", download:"30", closed:true});
+    assert.deepEqual(db.networkTotals(), {uploadBytes:"9007199254740995",downloadBytes:"180",latestRecordAt:new Date(2).toISOString()});
   } finally { db.close(); }
 });

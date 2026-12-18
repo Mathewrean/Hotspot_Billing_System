@@ -296,7 +296,8 @@ router.get("/system/logs", authMiddleware, async (req, res) => {
 // ============================
 // NETWORK
 // ============================
-const { createCollector } = require("../services/networkOperations");
+const { advertisedMbps } = require("../services/paymentPackages");
+const { createCollector, count } = require("../services/networkOperations");
 const { openAccounting } = require("../services/networkAccounting");
 const { RouterOSAPI } = require("../config/mikrotik");
 const { readFileSync } = require("node:fs");
@@ -325,11 +326,14 @@ const collectNetworkOverview = createCollector({
   flags: {
     apMacs: (process.env.NETWORK_OPS_AP_MACS || "").split(",").map((x) => x.trim()),
     uplink: process.env.NETWORK_OPS_WAN_INTERFACE,
+    wanUploadBps: count(process.env.NETWORK_OPS_WAN_UPLOAD_BPS),
+    wanDownloadBps: count(process.env.NETWORK_OPS_WAN_DOWNLOAD_BPS),
     apInterfaces: readNetworkMapping(process.env.NETWORK_OPS_AP_INTERFACES),
     apUplinks: readNetworkMapping(process.env.NETWORK_OPS_AP_UPLINKS),
   },
 });
 
+let ledgerRollup;
 router.get("/network/overview", authMiddleware, async (_req, res) => {
   res.set("Cache-Control", "no-store");
   try {
@@ -344,35 +348,45 @@ router.get("/network/overview", authMiddleware, async (_req, res) => {
       }
     }
     const file = process.env.NETWORK_OPS_ACCOUNTING_DB;
-    if (file) {
-      let ledger;
-      try {
+    let ledger;
+    try {
+      const endpoints = data.nodes.filter((n) => n.kind === "endpoint");
+      const addresses = endpoints.map((n) => n.label);
+      const now = new Date();
+      if (file) {
         ledger = openAccounting(file);
-        const endpoints = data.nodes.filter((n) => n.kind === "endpoint");
-        const addresses = endpoints.map((n) => n.label);
-        const now = new Date();
-        const payments = addresses.length ? await prisma.payment.findMany({
-          where: { status: "completed", expiresAt: { gt: now }, timePurchased: { lte: now },
-            macAddress: { in: addresses, mode: "insensitive" } },
-          select: { macAddress: true, transactionId: true },
-        }) : [];
-        const paymentsByEndpoint = new Map();
-        for (const payment of payments) {
-          const key = payment.macAddress.toUpperCase();
-          if (!paymentsByEndpoint.has(key)) paymentsByEndpoint.set(key, []);
-          paymentsByEndpoint.get(key).push(payment);
+        // Reuse the read-only rollup across operator refreshes.
+        const nowMs = now.getTime();
+        if (!ledgerRollup || ledgerRollup.file !== file || nowMs - ledgerRollup.readAt >= 60_000) {
+          ledgerRollup = { file, readAt: nowMs, totals: ledger.networkTotals() };
         }
-        for (const node of endpoints) {
-          const matching = paymentsByEndpoint.get(node.label) ?? [];
-          Object.assign(node, ledger.metrics(node.label, matching.length === 1 ? matching[0].transactionId : null));
-        }
+        data.accountedNetwork = ledgerRollup.totals;
+        for (const node of endpoints) Object.assign(node, ledger.metrics(node.label, null));
         data.warnings = data.warnings.filter((w) => !w.startsWith("Lifetime and paid"));
         data.warnings.push("Lifetime totals cover imported accounting only. Current paid totals require an unambiguous, explicitly linked transaction.");
-      } catch {
-        data.warnings.push("The accounting ledger or payment lookup is unavailable.");
-      } finally {
-        if (ledger) ledger.close();
       }
+      const payments = addresses.length ? await prisma.payment.findMany({
+        where: { status: "completed", expiresAt: { gt: now }, timePurchased: { lte: now },
+          macAddress: { in: addresses, mode: "insensitive" } },
+        select: { macAddress: true, transactionId: true, amount: true },
+      }) : [];
+      const paymentsByEndpoint = new Map();
+      for (const payment of payments) {
+        const key = payment.macAddress.toUpperCase();
+        if (!paymentsByEndpoint.has(key)) paymentsByEndpoint.set(key, []);
+        paymentsByEndpoint.get(key).push(payment);
+      }
+      for (const node of endpoints) {
+        const matching = paymentsByEndpoint.get(node.label) ?? [];
+        const payment = matching.length === 1 ? matching[0] : null;
+        node.planAdvertisedMbps = payment && Object.hasOwn(advertisedMbps, payment.amount)
+          ? advertisedMbps[payment.amount] : null;
+        if (ledger && payment) Object.assign(node, ledger.metrics(node.label, payment.transactionId));
+      }
+    } catch {
+      data.warnings.push("Some accounting or package details are unavailable.");
+    } finally {
+      if (ledger) ledger.close();
     }
     return res.json({ success: true, data });
   } catch {

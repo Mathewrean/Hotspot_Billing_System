@@ -26,6 +26,9 @@ export interface NetworkNode {
   downloadBytes: string | null
   interfaceRxBytes?: string | null
   interfaceTxBytes?: string | null
+  liveUploadBps?: string | null
+  liveDownloadBps?: string | null
+  planAdvertisedMbps?: number | null
   sessionUploadBytes?: string | null
   sessionDownloadBytes?: string | null
   lifetimeUploadBytes?: string | null
@@ -35,6 +38,17 @@ export interface NetworkNode {
 }
 
 export interface NetworkOverview {
+  wan?: {
+    interface: string | null
+    sampleWindowSeconds: number | null
+    uploadBps: string | null
+    downloadBps: string | null
+    uploadBytes: string | null
+    downloadBytes: string | null
+    plannedUploadBps: string | null
+    plannedDownloadBps: string | null
+  }
+  accountedNetwork?: { uploadBytes: string; downloadBytes: string; latestRecordAt: string } | null
   observedAt: string
   nodes: NetworkNode[]
   links: { from: string; to: string; kind: "neighbor" | "associated" | "gateway" }[]
