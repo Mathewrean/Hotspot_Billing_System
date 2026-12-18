@@ -136,3 +136,10 @@ accounting storage; do not reuse the single-site import across sites.
 
 Validate readings on a lab RB with known traffic in each direction before using
 them for operational decisions.
+
+The compact overview starts with WAN throughput and accounted lifetime usage.
+The Devices list defaults to clients with active devices first; search also
+matches the upstream access point. Use the selector for infrastructure, or
+expand a device to see its current paid-transaction counters and advertised
+package. The topology and the raw WAN counters live in separate disclosures so
+operators can scan the numbers without scrolling past the map.
