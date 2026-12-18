@@ -106,13 +106,13 @@ export default function AdminTransactionsPage() {
   return (
     <>
       <ToastProvider />
-      <div className="min-h-screen bg-white text-black">
+      <div className="min-h-screen bg-card text-foreground">
         <Header />
         <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-black">M-Pesa Transaction Ledger</h1>
-              <p className="text-slate-600">
+              <h1 className="text-3xl font-bold text-foreground">M-Pesa Transaction Ledger</h1>
+              <p className="text-muted-foreground">
                 Full audit log of all M-Pesa STK push payments
               </p>
             </div>
@@ -148,7 +148,7 @@ export default function AdminTransactionsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="border border-black bg-white py-2 px-4 rounded text-sm focus:outline-none"
+                className="border border-border bg-card py-2 px-4 rounded text-sm focus:outline-none"
               >
                 <option value="all">All Status</option>
                 <option value="completed">Completed</option>
@@ -160,51 +160,51 @@ export default function AdminTransactionsPage() {
           </div>
 
           {/* Transactions Table */}
-          <Card className="border border-black bg-white shadow-sm">
+          <Card className="border border-border bg-card shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-bold text-black">Transactions ({filteredTx.length})</CardTitle>
+              <CardTitle className="text-base font-bold text-foreground">Transactions ({filteredTx.length})</CardTitle>
             </CardHeader>
             <CardContent>
               {loading ? (
                 <div className="flex items-center justify-center py-20">
-                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-black"></div>
+                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-border"></div>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-black">
-                        <th className="pb-3 font-semibold text-slate-600">Transaction ID</th>
-                        <th className="pb-3 font-semibold text-slate-600">Phone</th>
-                        <th className="pb-3 font-semibold text-slate-600">Amount</th>
-                        <th className="pb-3 font-semibold text-slate-600">Status</th>
-                        <th className="pb-3 font-semibold text-slate-600">M-Pesa Ref</th>
-                        <th className="pb-3 font-semibold text-slate-600">Timestamp</th>
-                        <th className="pb-3 font-semibold text-slate-600">Actions</th>
+                      <tr className="border-b border-border">
+                        <th className="pb-3 font-semibold text-muted-foreground">Transaction ID</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Phone</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Amount</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Status</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">M-Pesa Ref</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Timestamp</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {filteredTx.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-slate-500">
+                          <td colSpan={7} className="py-8 text-center text-muted-foreground">
                             No transactions found
                           </td>
                         </tr>
                       ) : (
                         filteredTx.map((tx) => (
                           <TableRow key={tx.id}>
-                            <TableCell className="font-mono text-xs font-medium text-black">
+                            <TableCell className="font-mono text-xs font-medium text-foreground">
                               {tx.id}
                             </TableCell>
-                            <TableCell className="text-xs text-slate-700">{tx.phone}</TableCell>
-                            <TableCell className="text-xs font-medium text-black">
+                            <TableCell className="text-xs text-muted-foreground">{tx.phone}</TableCell>
+                            <TableCell className="text-xs font-medium text-foreground">
                               Ksh {tx.amount}
                             </TableCell>
                             <TableCell>{getStatusBadge(tx.status)}</TableCell>
-                            <TableCell className="font-mono text-xs text-slate-700">
+                            <TableCell className="font-mono text-xs text-muted-foreground">
                               {tx.mpesaRef}
                             </TableCell>
-                            <TableCell className="text-xs text-slate-700">
+                            <TableCell className="text-xs text-muted-foreground">
                               {new Date(tx.timestamp).toLocaleString()}
                             </TableCell>
                             <TableCell>
@@ -233,11 +233,11 @@ export default function AdminTransactionsPage() {
                 </div>
               )}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4 pt-4 border-t border-black">
+                <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
                   <Button variant="outline" onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} disabled={currentPage === 1}>
                     Previous
                   </Button>
-                  <span className="text-xs text-slate-600">Page {currentPage} of {totalPages}</span>
+                  <span className="text-xs text-muted-foreground">Page {currentPage} of {totalPages}</span>
                   <Button variant="outline" onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>
                     Next
                   </Button>

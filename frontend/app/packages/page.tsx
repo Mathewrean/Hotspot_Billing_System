@@ -225,7 +225,7 @@ export default function PackagesPage() {
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     )
   }
@@ -239,16 +239,16 @@ export default function PackagesPage() {
           <div className="max-w-6xl mx-auto">
             {/* Hero Section */}
             <div className="text-center mb-12">
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-sky-600 shadow-[4px_4px_0_0_#000] flex items-center justify-center mb-6">
-                <Package className="w-10 h-10 text-white" />
+              <div className="mx-auto w-16 h-16 rounded-2xl bg-primary shadow-sm flex items-center justify-center mb-6">
+                <Package className="w-10 h-10 text-primary-foreground" />
               </div>
-              <h1 className="text-4xl lg:text-5xl font-bold text-slate-900 mb-4">
+              <h1 className="text-4xl lg:text-5xl font-bold text-foreground mb-4">
                 Choose Your
-                <span className="block text-sky-600">
+                <span className="block text-primary">
                   Internet Package
                 </span>
               </h1>
-              <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
                 Select the perfect package for your internet needs. Fast, reliable, and affordable connectivity.
               </p>
             </div>
@@ -258,10 +258,10 @@ export default function PackagesPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
               {/* Package Selection */}
               <div className="space-y-6">
-                <Card className="border-0 bg-white shadow-sm">
+                <Card className="fastnet-panel">
                   <CardHeader>
-                    <CardTitle className="text-slate-900 flex items-center">
-                      <Package className="w-5 h-5 mr-2 text-sky-600" />
+                    <CardTitle className="text-foreground flex items-center">
+                      <Package className="w-5 h-5 mr-2 text-primary" />
                       Available Packages
                     </CardTitle>
                   </CardHeader>
@@ -275,17 +275,17 @@ export default function PackagesPage() {
                 </Card>
 
                 {/* Payment Form */}
-                <Card className="border-0 bg-white shadow-sm">
+                <Card className="fastnet-panel">
                   <CardHeader>
-                    <CardTitle className="text-slate-900 flex items-center">
-                      <Zap className="w-5 h-5 mr-2 text-sky-600" />
+                    <CardTitle className="text-foreground flex items-center">
+                      <Zap className="w-5 h-5 mr-2 text-primary" />
                       Payment Details
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     {/* Phone Input */}
                     <div className="space-y-2">
-                      <Label htmlFor="phone" className="text-slate-700 flex items-center">
+                      <Label htmlFor="phone" className="text-muted-foreground flex items-center">
                         <Phone className="w-4 h-4 mr-2" />
                         M-Pesa Number
                       </Label>
@@ -308,7 +308,7 @@ export default function PackagesPage() {
                     >
                       {isLoading ? (
                         <>
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-foreground mr-2"></div>
                           Processing...
                         </>
                       ) : (
@@ -319,7 +319,7 @@ export default function PackagesPage() {
                       )}
                     </Button>
 
-                    <p className="text-sm text-slate-600">Okoa Internet is unavailable during the paid pilot.</p>
+                    <p className="text-sm text-muted-foreground">Okoa Internet is unavailable during the paid pilot.</p>
 
                     <StatusDisplay status={status} />
                   {transactionId && ["pending", "activating", "unconfirmed"].includes(status) && (

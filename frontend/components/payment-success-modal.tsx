@@ -69,7 +69,7 @@ export function PaymentSuccessModal({ isOpen, onClose, paymentData }: PaymentSuc
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 shadow-sm">
+      <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-card border-border shadow-sm">
         <div className="relative">
           {/* Success Header */}
           <div className="bg-gradient-to-r from-green-500 to-emerald-500 p-6 text-center text-white">
@@ -101,8 +101,8 @@ export function PaymentSuccessModal({ isOpen, onClose, paymentData }: PaymentSuc
                       <Wifi className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div>
-                      <p className="font-semibold text-slate-900 dark:text-white">Connected</p>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">{paymentData.speed} Speed</p>
+                      <p className="font-semibold text-foreground">Connected</p>
+                      <p className="text-sm text-muted-foreground">{paymentData.speed} Speed</p>
                     </div>
                   </div>
                   <Badge className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20">
@@ -114,13 +114,13 @@ export function PaymentSuccessModal({ isOpen, onClose, paymentData }: PaymentSuc
 
             {/* Package Details */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="text-center p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                <p className="text-sm text-slate-600 dark:text-slate-400">Package</p>
-                <p className="font-semibold text-slate-900 dark:text-white">{paymentData.package}</p>
+              <div className="text-center p-4 rounded-lg bg-muted bg-card">
+                <p className="text-sm text-muted-foreground">Package</p>
+                <p className="font-semibold text-foreground">{paymentData.package}</p>
               </div>
-              <div className="text-center p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                <p className="text-sm text-slate-600 dark:text-slate-400">Amount Paid</p>
-                <p className="font-semibold text-slate-900 dark:text-white">Ksh {paymentData.amount}</p>
+              <div className="text-center p-4 rounded-lg bg-muted bg-card">
+                <p className="text-sm text-muted-foreground">Amount Paid</p>
+                <p className="font-semibold text-foreground">Ksh {paymentData.amount}</p>
               </div>
             </div>
 
@@ -133,8 +133,8 @@ export function PaymentSuccessModal({ isOpen, onClose, paymentData }: PaymentSuc
                       <Clock className="h-5 w-5 text-orange-600 dark:text-orange-400" />
                     </div>
                     <div>
-                      <p className="font-semibold text-slate-900 dark:text-white">Time Remaining</p>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
+                      <p className="font-semibold text-foreground">Time Remaining</p>
+                      <p className="text-sm text-muted-foreground">
                         Expires at {new Date(paymentData.expiresAt).toLocaleString()}
                       </p>
                     </div>
@@ -147,27 +147,27 @@ export function PaymentSuccessModal({ isOpen, onClose, paymentData }: PaymentSuc
             </Card>
 
             {/* Transaction Details */}
-            <div className="space-y-3 p-4 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-              <h3 className="font-semibold text-slate-900 dark:text-white">Transaction Details</h3>
+            <div className="space-y-3 p-4 rounded-lg bg-muted bg-card">
+              <h3 className="font-semibold text-foreground">Transaction Details</h3>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Transaction ID:</span>
-                  <span className="font-mono text-slate-900 dark:text-white">{paymentData.transactionId}</span>
+                  <span className="text-muted-foreground">Transaction ID:</span>
+                  <span className="font-mono text-foreground">{paymentData.transactionId}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">M-Pesa Reference:</span>
-                  <span className="font-mono text-slate-900 dark:text-white">{paymentData.mpesaRef}</span>
+                  <span className="text-muted-foreground">M-Pesa Reference:</span>
+                  <span className="font-mono text-foreground">{paymentData.mpesaRef}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Phone Number:</span>
-                  <span className="text-slate-900 dark:text-white">{paymentData.phone}</span>
+                  <span className="text-muted-foreground">Phone Number:</span>
+                  <span className="text-foreground">{paymentData.phone}</span>
                 </div>
               </div>
             </div>
 
             {/* Action Buttons */}
             <div className="flex space-x-3">
-              <Button onClick={handleDownloadReceipt} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
+              <Button onClick={handleDownloadReceipt} className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90">
                 <Download className="w-4 h-4 mr-2" />
                 Download Receipt
               </Button>
@@ -178,7 +178,7 @@ export function PaymentSuccessModal({ isOpen, onClose, paymentData }: PaymentSuc
             </div>
 
             {/* Footer Message */}
-            <div className="text-center text-sm text-slate-600 dark:text-slate-400">
+            <div className="text-center text-sm text-muted-foreground">
               <p>Enjoy your high-speed internet connection!</p>
               <p className="mt-1">Need help? Contact support at 0798750585</p>
             </div>

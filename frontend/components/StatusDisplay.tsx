@@ -6,37 +6,37 @@ const StatusDisplay = ({ status }: { status: "pending" | "activating" | "unconfi
   const statusConfig = {
     pending: {
       icon: Clock,
-      className: "bg-yellow-500/20 border-yellow-500/30 text-yellow-700 dark:text-yellow-300",
+      className: "fastnet-status-warning",
       text: "Processing payment...",
       iconClass: "animate-pulse",
     },
     activating: {
       icon: Clock,
-      className: "bg-yellow-500/20 border-yellow-500/30 text-yellow-700 dark:text-yellow-300",
+      className: "fastnet-status-warning",
       text: "Payment confirmed. Wi-Fi activation is pending. Don’t pay again.",
       iconClass: "",
     },
     unconfirmed: {
       icon: AlertTriangle,
-      className: "bg-yellow-500/20 border-yellow-500/30 text-yellow-700 dark:text-yellow-300",
+      className: "fastnet-status-warning",
       text: "Payment status is unconfirmed. Check again before making another payment.",
       iconClass: "",
     },
     expired: {
       icon: Clock,
-      className: "bg-slate-100 border-slate-300 text-slate-700",
+      className: "fastnet-status-info",
       text: "The paid window ended. If access never activated, contact support with your M-Pesa receipt.",
       iconClass: "",
     },
     completed: {
       icon: CheckCircle,
-      className: "bg-green-500/20 border-green-500/30 text-green-700 dark:text-green-300",
+      className: "fastnet-status-success",
       text: "Wi-Fi access is active.",
       iconClass: "",
     },
     failed: {
       icon: AlertTriangle,
-      className: "bg-red-500/20 border-red-500/30 text-red-700 dark:text-red-300",
+      className: "fastnet-status-error",
       text: "Payment failed. Please try again.",
       iconClass: "",
     },
@@ -47,7 +47,7 @@ const StatusDisplay = ({ status }: { status: "pending" | "activating" | "unconfi
   const Icon = config.icon
 
   return (
-    <div
+    <div role="status"
       className={`flex items-center justify-center p-4 rounded-lg border transition-all duration-300 ${config.className}`}
     >
       <Icon className={`w-5 h-5 mr-3 ${config.iconClass}`} />

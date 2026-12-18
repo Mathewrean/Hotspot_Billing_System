@@ -130,13 +130,13 @@ const FAQItem = ({ question, answer }) => {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <Card className="bg-white/50 dark:bg-slate-800/50 border-slate-200 dark:border-white/10 shadow-sm">
+    <Card className="bg-card border-border shadow-sm">
       <CardContent className="p-0">
         <button
-          className="w-full p-4 text-left flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
+          className="w-full p-4 text-left flex items-center justify-between hover:bg-muted dark:hover:bg-slate-700/50 transition-colors"
           onClick={() => setIsOpen(!isOpen)}
         >
-          <span className="font-medium text-slate-900 dark:text-white">{question}</span>
+          <span className="font-medium text-foreground">{question}</span>
           {isOpen ? (
             <ChevronUp className="w-5 h-5 text-slate-400" />
           ) : (
@@ -145,7 +145,7 @@ const FAQItem = ({ question, answer }) => {
         </button>
         {isOpen && (
           <div className="px-4 pb-4">
-            <p className="text-slate-600 dark:text-slate-400">{answer}</p>
+            <p className="text-muted-foreground">{answer}</p>
           </div>
         )}
       </CardContent>
@@ -294,7 +294,7 @@ export default function SupportPage() {
       pending: { color: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400", label: "Pending" },
       in_progress: { color: "bg-blue-500/10 text-blue-600 dark:text-blue-400", label: "In Progress" },
       resolved: { color: "bg-green-500/10 text-green-600 dark:text-green-400", label: "Resolved" },
-      closed: { color: "bg-gray-500/10 text-gray-600 dark:text-gray-400", label: "Closed" },
+      closed: { color: "bg-gray-500/10 text-muted-foreground dark:text-gray-400", label: "Closed" },
     } as const
     type StatusKey = keyof typeof statusConfig
     const config = statusConfig[status as StatusKey] || statusConfig.pending
@@ -355,22 +355,22 @@ export default function SupportPage() {
   return (
     <>
       <ToastProvider />
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      <div className="min-h-screen bg-background">
         <Header />
 
         <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-16">
           {/* Hero Section */}
           <div className="text-center mb-16">
-            <div className="mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center mb-8">
+            <div className="mx-auto w-20 h-20 rounded-full bg-primary flex items-center justify-center mb-8">
               <HelpCircle className="w-10 h-10 text-white" />
             </div>
-            <h1 className="text-4xl lg:text-6xl font-bold text-slate-900 dark:text-white mb-6">
+            <h1 className="text-4xl lg:text-6xl font-bold text-foreground mb-6">
               How Can We
               <span className="block text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
                 Help You?
               </span>
             </h1>
-            <p className="text-xl text-slate-600 dark:text-slate-300 mb-8 max-w-3xl mx-auto">
+            <p className="text-xl text-muted-foreground mb-8 max-w-3xl mx-auto">
               Get instant support for all your WiFi and payment questions. Our team is here to help you 24/7.
             </p>
           </div>
@@ -378,13 +378,13 @@ export default function SupportPage() {
           {/* User Support Requests - Show for authenticated users */}
           {isAuthenticated && (
             <div className="max-w-4xl mx-auto mb-16">
-              <Card className="bg-white/50 dark:bg-slate-800/50 border-slate-200 dark:border-white/10 shadow-sm">
+              <Card className="bg-card border-border shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-slate-900 dark:text-white flex items-center justify-between">
+                  <CardTitle className="text-foreground flex items-center justify-between">
                     <span>Your Support Requests</span>
                     <div className="flex items-center gap-2">
                       <div className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                      <span className="text-xs text-muted-foreground">
                         {wsConnected ? 'Real-time' : 'Polling'}
                       </span>
                     </div>
@@ -394,41 +394,41 @@ export default function SupportPage() {
                   {loadingRequests ? (
                     <div className="flex items-center justify-center py-8">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">Loading your requests...</p>
+                      <p className="text-sm text-muted-foreground mt-2">Loading your requests...</p>
                     </div>
                   ) : userRequests.length > 0 ? (
                     <div className="space-y-4">
                       {userRequests
                         .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                         .map((request: any) => (
-                        <div key={request.id} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-600 hover:shadow-md transition-shadow">
+                        <div key={request.id} className="flex items-center justify-between p-4 bg-muted rounded-lg border border-border hover:shadow-md transition-shadow">
                           <div className="flex-1">
                             <div className="flex items-center gap-3 mb-2">
-                              <h4 className="font-medium text-slate-900 dark:text-white">{request.name}</h4>
+                              <h4 className="font-medium text-foreground">{request.name}</h4>
                               {getStatusBadge(request.status)}
                             </div>
-                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">{request.message}</p>
-                            <p className="text-xs text-slate-500 dark:text-slate-500">
+                            <p className="text-sm text-muted-foreground mb-1">{request.message}</p>
+                            <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                               Transaction: {request.transactionCode} • {new Date(request.createdAt).toLocaleDateString()} • {new Date(request.createdAt).toLocaleTimeString()}
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="text-xs text-slate-400 dark:text-slate-500">ID: {request.id}</p>
+                            <p className="text-xs text-slate-400 dark:text-muted-foreground">ID: {request.id}</p>
                           </div>
                         </div>
                       ))}
                       <div className="text-center mt-4">
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-muted-foreground">
                           Status updates automatically • {wsConnected ? 'Real-time updates active' : 'Updates every 5 seconds'}
                         </p>
                       </div>
                     </div>
                   ) : (
                     <div className="text-center py-8">
-                      <p className="text-slate-600 dark:text-slate-400 mb-2">
+                      <p className="text-muted-foreground mb-2">
                         You haven't submitted any support requests yet.
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-500">
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                         Submit a request below and it will appear here with real-time status updates.
                       </p>
                     </div>
@@ -440,9 +440,9 @@ export default function SupportPage() {
 
           {/* Contact Form - Moved to Top */}
           <div className="max-w-2xl mx-auto mb-16" id="contact">
-            <Card className="bg-white/50 dark:bg-slate-800/50 border-slate-200 dark:border-white/10 shadow-sm">
+            <Card className="bg-card border-border shadow-sm">
               <CardHeader>
-                <CardTitle className="text-slate-900 dark:text-white text-center">
+                <CardTitle className="text-foreground text-center">
                   Need Help? Contact Us
                 </CardTitle>
               </CardHeader>
@@ -450,20 +450,20 @@ export default function SupportPage() {
                 <form onSubmit={handleContactSubmit} className="space-y-6">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor="name" className="text-slate-700 dark:text-slate-300">
+                      <Label htmlFor="name" className="text-muted-foreground">
                         Full Name
                       </Label>
                       <Input
                         id="name"
                         value={contactForm.name}
                         onChange={(e) => handleInputChange("name", e.target.value)}
-                        className="bg-white/50 dark:bg-slate-700/50 border-slate-300 dark:border-white/10"
+                        className="bg-card bg-muted border-border"
                         required
                         readOnly={isAuthenticated}
                       />
                     </div>
                     <div>
-                      <Label htmlFor="phone" className="text-slate-700 dark:text-slate-300">
+                      <Label htmlFor="phone" className="text-muted-foreground">
                         Phone Number
                       </Label>
                       <Input
@@ -471,27 +471,27 @@ export default function SupportPage() {
                         type="tel"
                         value={contactForm.phone}
                         onChange={(e) => handleInputChange("phone", e.target.value)}
-                        className="bg-white/50 dark:bg-slate-700/50 border-slate-300 dark:border-white/10"
+                        className="bg-card bg-muted border-border"
                         required
                       />
                     </div>
                   </div>
 
                   <div>
-                    <Label htmlFor="transactionCode" className="text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="transactionCode" className="text-muted-foreground">
                       Transaction Code
                     </Label>
                     <Input
                       id="transactionCode"
                       value={contactForm.transactionCode}
                       onChange={(e) => handleInputChange("transactionCode", e.target.value)}
-                      className="bg-white/50 dark:bg-slate-700/50 border-slate-300 dark:border-white/10"
+                      className="bg-card bg-muted border-border"
                       required
                     />
                   </div>
 
                   <div>
-                    <Label htmlFor="message" className="text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="message" className="text-muted-foreground">
                       Message
                     </Label>
                     <Textarea
@@ -499,7 +499,7 @@ export default function SupportPage() {
                       rows={5}
                       value={contactForm.message}
                       onChange={(e) => handleInputChange("message", e.target.value)}
-                      className="bg-white/50 dark:bg-slate-700/50 border-slate-300 dark:border-white/10"
+                      className="bg-card bg-muted border-border"
                       required
                     />
                   </div>
@@ -521,7 +521,7 @@ export default function SupportPage() {
             {contactMethods.map((method, index) => (
               <Card
                 key={index}
-                className="bg-white/50 dark:bg-slate-800/50 border-slate-200 dark:border-white/10 shadow-sm text-center hover:scale-105 transition-transform"
+                className="bg-card border-border shadow-sm text-center hover:scale-105 transition-transform"
               >
                 <CardContent className="p-6">
                   <div
@@ -529,9 +529,9 @@ export default function SupportPage() {
                   >
                     <method.icon className={`w-8 h-8 text-${method.color}-600 dark:text-${method.color}-400`} />
                   </div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white mb-2">{method.title}</h3>
-                  <p className="text-slate-600 dark:text-slate-400 mb-3">{method.description}</p>
-                  <div className="font-medium text-slate-900 dark:text-white mb-2">{method.contact}</div>
+                  <h3 className="font-semibold text-foreground mb-2">{method.title}</h3>
+                  <p className="text-muted-foreground mb-3">{method.description}</p>
+                  <div className="font-medium text-foreground mb-2">{method.contact}</div>
                   <Badge
                     variant="outline"
                     className={`text-${method.color}-600 dark:text-${method.color}-400 border-${method.color}-600 dark:border-${method.color}-400`}
@@ -546,7 +546,7 @@ export default function SupportPage() {
 
           {/* FAQ Section */}
           <div className="mb-16">
-            <h2 className="text-3xl font-bold text-center text-slate-900 dark:text-white mb-8">
+            <h2 className="text-3xl font-bold text-center text-foreground mb-8">
               Frequently Asked Questions
             </h2>
 
@@ -558,7 +558,7 @@ export default function SupportPage() {
                   placeholder="Search FAQs..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 bg-white/50 dark:bg-slate-800/50 border-slate-200 dark:border-white/10"
+                  className="pl-10 bg-card border-border"
                 />
               </div>
               <div className="flex gap-2">
@@ -589,7 +589,7 @@ export default function SupportPage() {
             <div className="max-w-4xl mx-auto">
               {filteredFAQs.map((category) => (
                 <div key={category.category} className="mb-8">
-                  <h3 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
+                  <h3 className="text-xl font-semibold text-foreground mb-4 flex items-center">
                     <category.icon className="w-5 h-5 mr-2" />
                     {category.category}
                   </h3>
@@ -611,7 +611,7 @@ export default function SupportPage() {
                 <p className="mb-6 opacity-90">
                   Having critical connectivity issues? Our emergency support team is available 24/7.
                 </p>
-                <Button className="bg-white text-red-600 hover:bg-slate-100 font-semibold px-8 py-3">
+                <Button className="bg-card text-red-600 hover:bg-muted font-semibold px-8 py-3">
                   <Phone className="w-4 h-4 mr-2" />
                   Call Emergency Support
                 </Button>

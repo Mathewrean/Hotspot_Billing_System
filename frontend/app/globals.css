@@ -1,92 +1,154 @@
-/* Tailwind v4 uses a single import. */
+/* FastNet: Lake Blue (light) and Graphite Amber (dark). */
 @config "../tailwind.config.ts";
 @import "tailwindcss";
 
-/* ✅ Force clean light theme - white background, black text on all devices */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222.2 84% 4.9%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222.2 84% 4.9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.75rem;
-
-    /* Brand color - sky blue accent */
-    --sky-500: 199 89% 48%;
-    --sky-600: 201 98% 39%;
-
-    --font-sans: 'Geist', sans-serif;
-    --font-mono: '__GeistMono_f910ec';
+    --fn-canvas: #F1F5FB;
+    --fn-surface: #FFFFFF;
+    --fn-ink: #142746;
+    --fn-muted: #47617D;
+    --fn-border: #CDD8E9;
+    --fn-primary: #174DC8;
+    --fn-on: #FFFFFF;
+    --fn-soft: #E4EAF5;
+    --fn-success: #145A47;
+    --fn-successbg: #DDF4E9;
+    --fn-warning: #795015;
+    --fn-warningbg: #FFF1D7;
+    --fn-error: #A52835;
+    --fn-errorbg: #FDE7EA;
+    --fn-secondary: #147F74;
+    --fn-hover: #113FA7;
+    --background: 216.00 55.56% 96.47%;
+    --foreground: 217.20 55.56% 17.65%;
+    --card: 0.00 0.00% 100.00%;
+    --card-foreground: 217.20 55.56% 17.65%;
+    --popover: 0.00 0.00% 100.00%;
+    --popover-foreground: 217.20 55.56% 17.65%;
+    --primary: 221.69 79.37% 43.73%;
+    --primary-foreground: 0.00 0.00% 100.00%;
+    --secondary: 218.82 45.95% 92.75%;
+    --secondary-foreground: 217.20 55.56% 17.65%;
+    --muted: 218.82 45.95% 92.75%;
+    --muted-foreground: 211.11 27.55% 38.43%;
+    --accent: 218.82 45.95% 92.75%;
+    --accent-foreground: 217.20 55.56% 17.65%;
+    --destructive: 353.76 60.98% 40.20%;
+    --destructive-foreground: 0.00 0.00% 100.00%;
+    --border: 216.43 38.89% 85.88%;
+    --input: 216.43 38.89% 85.88%;
+    --ring: 221.69 79.37% 43.73%;
+    --sky-500: 221.69 79.37% 43.73%;
+    --sky-600: 221.69 79.37% 43.73%;
+    --chart-1: 221.69 79.37% 43.73%;
+    --chart-2: 173.83 72.79% 28.82%;
+    --chart-3: 163.71 63.64% 21.57%;
+    --chart-4: 35.40 70.42% 27.84%;
+    --chart-5: 353.76 60.98% 40.20%;
+    --radius: .75rem;
+    color-scheme: light;
   }
 
-  /* No dark mode variant - force light theme everywhere */
-  body {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
+  :root.dark {
+    --fn-canvas: #181715;
+    --fn-surface: #24221E;
+    --fn-ink: #FFF5E7;
+    --fn-muted: #D4C4AD;
+    --fn-border: #4D4539;
+    --fn-primary: #FFC06A;
+    --fn-on: #261708;
+    --fn-soft: #312B23;
+    --fn-success: #8CDDB4;
+    --fn-successbg: #26382D;
+    --fn-warning: #FFD48D;
+    --fn-warningbg: #3C3020;
+    --fn-error: #FFB0B8;
+    --fn-errorbg: #44272B;
+    --fn-secondary: #8ED9E1;
+    --fn-hover: #FFD08C;
+    --background: 40.00 6.67% 8.82%;
+    --foreground: 35.00 100.00% 95.29%;
+    --card: 40.00 9.09% 12.94%;
+    --card-foreground: 35.00 100.00% 95.29%;
+    --popover: 40.00 9.09% 12.94%;
+    --popover-foreground: 35.00 100.00% 95.29%;
+    --primary: 34.63 100.00% 70.78%;
+    --primary-foreground: 30.00 65.22% 9.02%;
+    --secondary: 34.29 16.67% 16.47%;
+    --secondary-foreground: 35.00 100.00% 95.29%;
+    --muted: 34.29 16.67% 16.47%;
+    --muted-foreground: 35.38 31.20% 75.49%;
+    --accent: 34.29 16.67% 16.47%;
+    --accent-foreground: 35.00 100.00% 95.29%;
+    --destructive: 353.92 100.00% 84.51%;
+    --destructive-foreground: 40.00 9.09% 12.94%;
+    --border: 36.00 14.93% 26.27%;
+    --input: 36.00 14.93% 26.27%;
+    --ring: 34.63 100.00% 70.78%;
+    --sky-500: 34.63 100.00% 70.78%;
+    --sky-600: 34.63 100.00% 70.78%;
+    --chart-1: 34.63 100.00% 70.78%;
+    --chart-2: 185.78 58.04% 71.96%;
+    --chart-3: 149.63 54.36% 70.78%;
+    --chart-4: 37.37 100.00% 77.65%;
+    --chart-5: 353.92 100.00% 84.51%;
+    color-scheme: dark;
   }
 
-  * {
-    border-color: hsl(var(--border));
-  }
-
-  html {
-    font-family: var(--font-sans), Arial, sans-serif;
-  }
-
-  button, input, select, textarea {
-    font: inherit;
+  html { font-family: var(--font-geist-sans), Arial, sans-serif; }
+  body { background: var(--fn-canvas); color: var(--fn-ink); }
+  * { border-color: var(--fn-border); }
+  button, input, select, textarea { font: inherit; }
+  input[type="checkbox"], input[type="range"] { accent-color: var(--fn-primary); }
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--fn-primary);
+    outline-offset: 3px;
   }
 }
 
 @layer components {
-  .site-shell { min-height: 100vh; background: #f8fafc; color: #0f172a; }
-  .site-container { width: 100%; max-width: 72rem; margin: 0 auto; padding-left: 1rem; padding-right: 1rem; }
-  .grid-panel, .grid-cell { background: #fff; border: 1px solid #e2e8f0; border-radius: .5rem; box-shadow: 0 1px 2px rgb(15 23 42 / .06); }
+  .site-shell { min-height: 100vh; background: var(--fn-canvas); color: var(--fn-ink); }
+  .site-container { width: 100%; max-width: 72rem; margin: 0 auto; padding-inline: 1rem; }
+  .grid-panel, .grid-cell, .fastnet-panel {
+    background: var(--fn-surface); border: 1px solid var(--fn-border); border-radius: var(--radius);
+  }
   .grid-cell { padding: 1.25rem; }
-  .section-kicker { color: #525252; font-size: .75rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
-  .action-primary, .action-secondary { height: 3rem; border-radius: .375rem; padding: 0 1.25rem; font-weight: 600; transition: background-color .15s, box-shadow .15s, transform .15s; }
-  .action-primary { background: #0284c7; color: #fff; box-shadow: 4px 4px 0 0 #0369a1; }
-  .action-primary:hover { background: #0369a1; box-shadow: 6px 6px 0 0 #075985; transform: translateY(-1px); }
-  .action-secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
-  .action-secondary:hover { background: #f0f9ff; border-color: #0284c7; color: #0369a1; }
-  .action-primary:disabled, .action-secondary:disabled { border-color: #d4d4d4; background: #e5e5e5; color: #737373; }
-  .field-input { height: 3rem; border: 1px solid #cbd5e1; border-radius: .375rem; background: #fff; color: #0f172a; }
-  .field-input:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgb(14 165 233 / .18); }
-
-  /* Sky blue brand accent */
-  .btn-sky { background: hsl(var(--sky-600)); color: #fff; box-shadow: 4px 4px 0 0 hsl(var(--sky-600)); border: none; border-radius: 0; font-weight: 600; }
-  .btn-sky:hover { background: hsl(var(--sky-500)); box-shadow: 6px 6px 0 0 hsl(var(--sky-500)); transform: translateY(-1px); }
-  .text-sky { color: hsl(var(--sky-600)); }
-  .bg-sky-bg { background-color: hsl(var(--sky-500) / 0.1); }
-  .border-sky { border-color: hsl(var(--sky-600)); }
-}
-
-/* ✅ Mobile-responsive typography and layout fixes */
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+  .section-kicker { color: var(--fn-muted); font-size: .75rem; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; }
+  .action-primary, .action-secondary {
+    min-height: 3rem; border-radius: .5rem; padding-inline: 1rem; font-weight: 650;
+    transition: background-color .15s, border-color .15s;
   }
+  .action-primary, .btn-sky { background: var(--fn-primary); color: var(--fn-on); border: 1px solid transparent; }
+  .action-primary:hover:not(:disabled), .btn-sky:hover:not(:disabled) { background: var(--fn-hover); color: var(--fn-on); }
+  .action-secondary { background: var(--fn-surface); color: var(--fn-ink); border: 1px solid var(--fn-border); }
+  .action-secondary:hover:not(:disabled) { background: var(--fn-soft); border-color: var(--fn-primary); }
+  .action-primary:disabled, .action-secondary:disabled { border-color: var(--fn-border); background: var(--fn-soft); color: var(--fn-muted); }
+  .field-input { min-height: 3rem; border: 1px solid var(--fn-border); border-radius: .5rem; background: var(--fn-surface); color: var(--fn-ink); }
+  .field-input:focus { border-color: var(--fn-primary); }
+  .btn-sky { border-radius: .5rem; font-weight: 650; }
+  .text-sky { color: var(--fn-primary); }
+  .bg-sky-bg { background: var(--fn-soft); }
+  .border-sky { border-color: var(--fn-primary); }
+
+  .fastnet-theme-control { display: flex; align-items: center; flex: none; }
+  .fastnet-theme-control select {
+    padding-inline: .55rem; min-height: 2.75rem; border: 1px solid var(--fn-border);
+    border-radius: .45rem; background: var(--fn-surface); color: var(--fn-ink); font-size: .8rem;
+  }
+  .fastnet-package {
+    border: 1px solid var(--fn-border); border-radius: .65rem;
+    background: var(--fn-surface); color: var(--fn-ink); transition: border-color .15s, background-color .15s;
+  }
+  .fastnet-package[aria-pressed="true"] { border-color: var(--fn-primary); box-shadow: inset 0 0 0 1px var(--fn-primary); }
+  .fastnet-package:hover { background: var(--fn-soft); border-color: var(--fn-primary); }
+
+  .fastnet-status-success { background: var(--fn-successbg); color: var(--fn-success); border-color: currentColor; }
+  .fastnet-status-warning { background: var(--fn-warningbg); color: var(--fn-warning); border-color: currentColor; }
+  .fastnet-status-error { background: var(--fn-errorbg); color: var(--fn-error); border-color: currentColor; }
+  .fastnet-status-info { background: var(--fn-soft); color: var(--fn-ink); border-color: var(--fn-border); }
+  .fastnet-map { background: var(--fn-canvas); color: var(--fn-ink); border-radius: .5rem; }
+  .fastnet-map circle { stroke: var(--fn-primary); }
 }
 
-/* Ensure no horizontal overflow on mobile */
-@layer base {
-  html, body {
-    overflow-x: hidden;
-    max-width: 100vw;
-  }
-}
+@utility text-balance { text-wrap: balance; }

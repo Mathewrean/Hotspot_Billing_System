@@ -33,7 +33,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ThemeToggle } from "@/components/theme-toggle"
 import Link from "next/link"
 import { ToastProvider } from "@/components/toast-provider"
 import { toast } from "sonner"
@@ -99,20 +98,20 @@ export default function AdminDashboard() {
   return (
     <>
       <ToastProvider />
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      <div className="min-h-screen bg-background">
         <AdminHeader />
         <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="mb-8 flex items-center justify-between">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Admin Dashboard</h1>
+              <h1 className="text-3xl font-bold text-foreground mb-2">Admin Dashboard</h1>
               <Link href="/admin/network" className="inline-block mb-2 underline underline-offset-4">
                 Network overview
               </Link>
-              <p className="text-slate-600 dark:text-slate-400">Manage your WiFi billing system</p>
+              <p className="text-muted-foreground">Manage your WiFi billing system</p>
             </div>
           </div>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="grid w-full grid-cols-6 lg:w-auto lg:grid-cols-6 bg-white/50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10">
+            <TabsList className="grid w-full grid-cols-6 lg:w-auto lg:grid-cols-6 bg-card border border-border">
               <TabsTrigger value="overview" className="flex items-center gap-2">
                 <Activity className="h-4 w-4" />
                 <span className="hidden sm:inline">Overview</span>

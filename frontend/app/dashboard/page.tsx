@@ -199,8 +199,8 @@ export default function DashboardPage() {
   // Show loading while auth is being checked
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
+      <div className="min-h-screen flex items-center justify-center bg-card">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     )
   }
@@ -212,15 +212,15 @@ export default function DashboardPage() {
   return (
     <>
       <ToastProvider />
-      <div className="min-h-screen bg-white text-slate-900">
+      <div className="min-h-screen bg-card text-foreground">
         <Header />
         <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-16">
           <div className="max-w-4xl mx-auto">
             {/* Page Header */}
             <div className="flex justify-between items-center mb-8">
               <div>
-                <h1 className="text-3xl font-bold text-black">Dashboard</h1>
-                <p className="text-slate-600">
+                <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+                <p className="text-muted-foreground">
                   Welcome back, {user?.username || 'User'}!
                 </p>
               </div>
@@ -231,49 +231,49 @@ export default function DashboardPage() {
 
             {/* (1) Active Package + Countdown - TOP */}
             {activePayment ? (
-              <Card className="mb-8 rounded-none shadow-sm border-0 bg-white border border-slate-200 overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-slate-200 bg-slate-50/50">
+              <Card className="mb-8 rounded-none shadow-sm border-0 bg-card border border-border overflow-hidden">
+                <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-border bg-muted/50">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded bg-sky-600 flex items-center justify-center shadow-[4px_4px_0_0_rgba(2,132,199,0.4)]">
+                    <div className="w-10 h-10 rounded bg-primary flex items-center justify-center shadow-[4px_4px_0_0_rgba(2,132,199,0.4)]">
                       <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                       </svg>
                     </div>
                     <div>
-                      <CardTitle className="text-black text-base font-bold">Active WiFi Package</CardTitle>
-                      <CardDescription className="text-sky-600 text-sm font-medium">
+                      <CardTitle className="text-foreground text-base font-bold">Active WiFi Package</CardTitle>
+                      <CardDescription className="text-primary text-sm font-medium">
                         {activePayment.package} • Ksh {activePayment.amount}
                       </CardDescription>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-3xl font-bold text-sky-600">{timeRemaining}</div>
-                    <div className="text-xs text-sky-600 uppercase tracking-wider">Time Remaining</div>
+                    <div className="text-3xl font-bold text-primary">{timeRemaining}</div>
+                    <div className="text-xs text-primary uppercase tracking-wider">Time Remaining</div>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="p-3 bg-white/50 rounded">
-                      <span className="block text-xs text-slate-500 uppercase">Status</span>
-                      <Badge variant="default" className="bg-sky-100 text-sky-700 border-sky-200">
+                    <div className="p-3 bg-card rounded">
+                      <span className="block text-xs text-muted-foreground uppercase">Status</span>
+                      <Badge variant="default" className="bg-sky-100 text-primary border-sky-200">
                         Active
                       </Badge>
                     </div>
-                    <div className="p-3 bg-white/50 rounded">
-                      <span className="block text-xs text-slate-500 uppercase">Expires At</span>
-                      <span className="block font-medium text-black">
+                    <div className="p-3 bg-card rounded">
+                      <span className="block text-xs text-muted-foreground uppercase">Expires At</span>
+                      <span className="block font-medium text-foreground">
                         {new Date(activePayment.expiresAt).toLocaleString()}
                       </span>
                     </div>
-                    <div className="p-3 bg-white/50 rounded">
-                      <span className="block text-xs text-slate-500 uppercase">Amount</span>
-                      <span className="block font-medium text-black">
+                    <div className="p-3 bg-card rounded">
+                      <span className="block text-xs text-muted-foreground uppercase">Amount</span>
+                      <span className="block font-medium text-foreground">
                         Ksh {activePayment.amount}
                       </span>
                     </div>
-                    <div className="p-3 bg-white/50 rounded">
-                      <span className="block text-xs text-slate-500 uppercase">Reference</span>
-                      <span className="block font-mono text-xs font-medium text-black">
+                    <div className="p-3 bg-card rounded">
+                      <span className="block text-xs text-muted-foreground uppercase">Reference</span>
+                      <span className="block font-mono text-xs font-medium text-foreground">
                         {activePayment.mpesaRef || activePayment.id}
                       </span>
                     </div>
@@ -281,17 +281,17 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             ) : (
-              <Card className="mb-8 rounded-none shadow-sm border-0 bg-white border border-slate-200">
+              <Card className="mb-8 rounded-none shadow-sm border-0 bg-card border border-border">
                 <CardHeader className="border-0">
-                  <CardTitle className="text-black text-base font-bold">No Active Package</CardTitle>
-                  <CardDescription className="text-slate-600">
+                  <CardTitle className="text-foreground text-base font-bold">No Active Package</CardTitle>
+                  <CardDescription className="text-muted-foreground">
                     You don't have an active WiFi package. Purchase one to get connected.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-4">
                   <Button
                     onClick={() => router.push("/packages")}
-                    className="w-full btn-sky shadow-[4px_4px_0_0_hsl(var(--sky-600))]"
+                    className="w-full btn-sky shadow-sm"
                   >
                     Browse Packages
                   </Button>
@@ -300,15 +300,15 @@ export default function DashboardPage() {
             )}
 
             {/* (2) Notifications Panel */}
-            <Card className="mb-8 rounded-none shadow-sm border-0 bg-white border border-slate-200">
+            <Card className="mb-8 rounded-none shadow-sm border-0 bg-card border border-border">
               <CardHeader className="border-0 flex justify-between items-center">
-                <CardTitle className="text-black text-base font-bold">Notifications</CardTitle>
+                <CardTitle className="text-foreground text-base font-bold">Notifications</CardTitle>
                 {notifications.length > 0 && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => saveNotifications([])}
-                    className="text-slate-500 hover:text-sky-600"
+                    className="text-muted-foreground hover:text-primary"
                   >
                     Clear all
                   </Button>
@@ -317,7 +317,7 @@ export default function DashboardPage() {
               <CardContent className="pt-0">
                 {notifications.length === 0 ? (
                   <div className="py-8 text-center">
-                    <p className="text-slate-500">No notifications yet.</p>
+                    <p className="text-muted-foreground">No notifications yet.</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -328,17 +328,17 @@ export default function DashboardPage() {
                         className={`flex items-center justify-between p-3 rounded cursor-pointer transition-colors ${
                           n.read
                             ? "bg-white/30"
-                            : "bg-sky-50 shadow-sm ring-1 ring-sky-200"
+                            : "bg-accent shadow-sm ring-1 ring-sky-200"
                         }`}
                       >
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
-                            <span className={`font-semibold ${n.type === "payment" ? "text-sky-700" : "text-black"}`}>
+                            <span className={`font-semibold ${n.type === "payment" ? "text-primary" : "text-foreground"}`}>
                               {n.title}
                             </span>
-                            <span className="text-xs text-slate-500">{n.type}</span>
+                            <span className="text-xs text-muted-foreground">{n.type}</span>
                           </div>
-                          <p className="text-sm text-slate-600 mt-0.5">{n.body}</p>
+                          <p className="text-sm text-muted-foreground mt-0.5">{n.body}</p>
                           <span className="text-xs text-slate-400 mt-1 block">
                             {new Date(n.timestamp).toLocaleString()}
                           </span>
@@ -348,7 +348,7 @@ export default function DashboardPage() {
                             e.stopPropagation()
                             dismissNotification(n.id)
                           }}
-                          className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-sky-600"
+                          className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-primary"
                         >
                           ×
                         </button>
@@ -360,15 +360,15 @@ export default function DashboardPage() {
             </Card>
 
             {/* (3) Quick Actions */}
-            <Card className="mb-8 rounded-none shadow-sm border-0 bg-white border border-slate-200">
+            <Card className="mb-8 rounded-none shadow-sm border-0 bg-card border border-border">
               <CardHeader className="border-0">
-                <CardTitle className="text-black text-base font-bold">Quick Actions</CardTitle>
-                <CardDescription className="text-slate-600">
+                <CardTitle className="text-foreground text-base font-bold">Quick Actions</CardTitle>
+                <CardDescription className="text-muted-foreground">
                   Access your WiFi billing features
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-4 flex gap-3">
-                <Button onClick={() => router.push("/packages")} className="flex-1 btn-sky shadow-[4px_4px_0_0_hsl(var(--sky-600))]">
+                <Button onClick={() => router.push("/packages")} className="flex-1 btn-sky shadow-sm">
                   Buy Package
                 </Button>
                 <Button variant="outline" onClick={() => router.push("/support")} className="flex-1 shadow-[4px_4px_0_0_rgba(0,0,0,0.1)]">
@@ -378,9 +378,9 @@ export default function DashboardPage() {
             </Card>
 
             {/* (4) Transaction History - Actual payments, not loans */}
-            <Card className="mb-8 rounded-none shadow-sm border-0 bg-white border border-slate-200">
+            <Card className="mb-8 rounded-none shadow-sm border-0 bg-card border border-border">
               <CardHeader className="border-0 flex justify-between items-center">
-                <CardTitle className="text-black text-base font-bold">Transaction History</CardTitle>
+                <CardTitle className="text-foreground text-base font-bold">Transaction History</CardTitle>
               </CardHeader>
               <CardContent className="pt-4">
                 {loading ? (
@@ -389,28 +389,28 @@ export default function DashboardPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead>
-                        <tr className="border-b border-slate-200">
-                          <th className="pb-3 font-medium text-slate-600">Date</th>
-                          <th className="pb-3 font-medium text-slate-600">Description</th>
-                          <th className="pb-3 font-medium text-slate-600">Amount</th>
-                          <th className="pb-3 font-medium text-slate-600">Status</th>
+                        <tr className="border-b border-border">
+                          <th className="pb-3 font-medium text-muted-foreground">Date</th>
+                          <th className="pb-3 font-medium text-muted-foreground">Description</th>
+                          <th className="pb-3 font-medium text-muted-foreground">Amount</th>
+                          <th className="pb-3 font-medium text-muted-foreground">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
                         {transactions.length > 0 ? (
                           transactions.map((tx) => (
-                            <tr key={tx.id} className="hover:bg-slate-50">
-                              <td className="py-3 text-black">
+                            <tr key={tx.id} className="hover:bg-muted">
+                              <td className="py-3 text-foreground">
                                 {new Date(tx.timestamp).toLocaleDateString()}
                               </td>
-                              <td className="py-3 text-black">
+                              <td className="py-3 text-foreground">
                                 {tx.mpesaRef ? `M-Pesa Payment` : `WiFi Package`}
                               </td>
-                              <td className="py-3 text-black font-medium">
+                              <td className="py-3 text-foreground font-medium">
                                 Ksh {tx.amount}
                               </td>
                               <td className="py-3">
-                                <Badge variant="default" className={tx.status === "completed" ? "bg-sky-100 text-sky-700 border-sky-200" : "bg-slate-100 text-slate-700 border-slate-200 text-xs px-2 py-1 rounded-none shadow-[2px_2px_0_0_rgba(0,0,0,0.1)]"}>
+                                <Badge variant="default" className={tx.status === "completed" ? "bg-sky-100 text-primary border-sky-200" : "bg-muted text-muted-foreground border-border text-xs px-2 py-1 rounded-none shadow-[2px_2px_0_0_rgba(0,0,0,0.1)]"}>
                                   {tx.status}
                                 </Badge>
                               </td>
@@ -418,7 +418,7 @@ export default function DashboardPage() {
                           ))
                         ) : (
                           <tr>
-                            <td colSpan={4} className="py-8 text-center text-slate-500">
+                            <td colSpan={4} className="py-8 text-center text-muted-foreground">
                               No transactions yet
                             </td>
                           </tr>

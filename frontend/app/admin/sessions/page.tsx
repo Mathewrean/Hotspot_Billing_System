@@ -78,13 +78,13 @@ export default function AdminSessionsPage() {
   return (
     <>
       <ToastProvider />
-      <div className="min-h-screen bg-white text-black">
+      <div className="min-h-screen bg-card text-foreground">
         <Header />
         <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-black">Active Sessions</h1>
-              <p className="text-slate-600">
+              <h1 className="text-3xl font-bold text-foreground">Active Sessions</h1>
+              <p className="text-muted-foreground">
                 Manage devices currently connected to the FastNet hotspot
               </p>
             </div>
@@ -106,49 +106,49 @@ export default function AdminSessionsPage() {
           </div>
 
           {/* Sessions Table */}
-          <Card className="border border-black bg-white shadow-sm">
+          <Card className="border border-border bg-card shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-bold text-black">
+              <CardTitle className="text-base font-bold text-foreground">
                 Connected Devices ({filteredSessions.length})
               </CardTitle>
             </CardHeader>
             <CardContent>
               {loading ? (
                 <div className="flex items-center justify-center py-20">
-                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-black"></div>
+                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-border"></div>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-black">
-                        <th className="pb-3 font-semibold text-slate-600">MAC Address</th>
-                        <th className="pb-3 font-semibold text-slate-600">IP Address</th>
-                        <th className="pb-3 font-semibold text-slate-600">User</th>
-                        <th className="pb-3 font-semibold text-slate-600">Uptime</th>
-                        <th className="pb-3 font-semibold text-slate-600">Actions</th>
+                      <tr className="border-b border-border">
+                        <th className="pb-3 font-semibold text-muted-foreground">MAC Address</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">IP Address</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">User</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Uptime</th>
+                        <th className="pb-3 font-semibold text-muted-foreground">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {filteredSessions.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-8 text-center text-slate-500">
+                          <td colSpan={5} className="py-8 text-center text-muted-foreground">
                             No active sessions
                           </td>
                         </tr>
                       ) : (
                         filteredSessions.map((session) => (
                           <TableRow key={session.macAddress}>
-                            <TableCell className="font-mono text-xs font-medium text-black">
+                            <TableCell className="font-mono text-xs font-medium text-foreground">
                               {session.macAddress}
                             </TableCell>
-                            <TableCell className="text-xs text-slate-700">
+                            <TableCell className="text-xs text-muted-foreground">
                               {session.ipAddress}
                             </TableCell>
-                            <TableCell className="text-xs text-slate-700">
+                            <TableCell className="text-xs text-muted-foreground">
                               {session.user}
                             </TableCell>
-                            <TableCell className="text-xs text-slate-700">
+                            <TableCell className="text-xs text-muted-foreground">
                               {session.uptime || "—"}
                             </TableCell>
                             <TableCell>

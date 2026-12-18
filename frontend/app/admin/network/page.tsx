@@ -42,22 +42,22 @@ function Topology({ data }: { data: NetworkOverview }) {
     }).sort((a, b) => a.depth - b.depth)
   }, [data.nodes, yaw, pitch, zoom])
   const map = new Map(points.map(point => [point.node.id, point]))
-  return <section aria-labelledby="topology-title" className="space-y-3 border p-4">
+  return <section aria-labelledby="topology-title" className="fastnet-panel space-y-3 p-4">
     <h2 id="topology-title" className="font-bold">3D logical topology</h2>
     <p className="text-sm">Dashed links are observed or inferred relationships, not a physical wiring map. The tables below provide the same data without using the graphic.</p>
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-2">Rotation <input type="range" min="-180" max="180" value={yaw} onChange={e => setYaw(Number(e.target.value))} /></label>
       <label className="flex items-center gap-2">Tilt <input type="range" min="-70" max="70" value={pitch} onChange={e => setPitch(Number(e.target.value))} /></label>
       <label className="flex items-center gap-2">Zoom <input type="range" min="60" max="140" value={zoom} onChange={e => setZoom(Number(e.target.value))} /></label>
-      <button className="border px-3 py-2" onClick={() => { setYaw(20); setPitch(25); setZoom(100) }}>Reset view</button>
+      <button className="action-secondary px-3 py-2" onClick={() => { setYaw(20); setPitch(25); setZoom(100) }}>Reset view</button>
     </div>
-    <svg viewBox="0 0 700 400" className="block w-full bg-gray-50 text-black" aria-hidden="true">
+    <svg viewBox="0 0 700 400" className="fastnet-map block w-full" aria-hidden="true">
       {data.links.map(({ from, to, kind }, i) => {
         const a = map.get(from), b = map.get(to)
         return a && b ? <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeOpacity=".45" strokeDasharray={kind === "gateway" ? "7 4" : "3 4"} /> : null
       })}
       {points.map(({ node, x, y, radius }) => <g key={node.id}>
-        <circle cx={x} cy={y} r={radius} stroke="currentColor" fill={node.status === "online" ? "currentColor" : "white"} />
+        <circle cx={x} cy={y} r={radius} stroke="currentColor" fill={node.status === "online" ? "var(--fn-primary)" : "var(--fn-surface)"} />
         <text x={x + radius + 3} y={y + 4} fontSize="12" fill="currentColor">{node.label.length > 30 ? node.label.slice(0, 27) + "..." : node.label}</text>
       </g>)}
     </svg>
@@ -117,7 +117,7 @@ function Overview() {
     <header className="flex flex-wrap justify-between gap-3">
       <div><h1 className="text-3xl font-bold">Network overview</h1><p>Read-only network observations and separately recorded traffic counters.</p></div>
       <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} /> Refresh every 30 seconds</label>
-      <button disabled={state === "loading"} className="border px-4 py-2 disabled:opacity-50" onClick={() => { setState("loading"); setRefresh(n => n + 1) }}>Refresh</button></div>
+      <button disabled={state === "loading"} className="action-secondary px-4 py-2 disabled:opacity-50" onClick={() => { setState("loading"); setRefresh(n => n + 1) }}>Refresh</button></div>
     </header>
     <div aria-live="polite">
       {state === "loading" && <p>Loading network observations…</p>}
@@ -125,11 +125,11 @@ function Overview() {
     </div>
     {state === "ready" && data && <>
       <p>Observation time: <time dateTime={data.observedAt}>{Number.isNaN(Date.parse(data.observedAt)) ? "Unknown" : new Date(data.observedAt).toLocaleString()}</time></p>
-      {data.warnings.length > 0 && <aside className="border p-4" aria-label="Observation warnings"><ul className="list-disc pl-5">{data.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
+      {data.warnings.length > 0 && <aside className="fastnet-panel p-4" aria-label="Observation warnings"><ul className="list-disc pl-5">{data.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
       {data.nodes.length === 0 && <p>No nodes were reported in this snapshot.</p>}
       {topology && data.nodes.length > 0 && <>
         {aps.length > 0 && <label className="flex flex-wrap items-center gap-2">Map focus
-          <select className="border p-2" value={activeAp} onChange={e => setApFilter(e.target.value)}>
+          <select className="rounded-md border bg-card p-2 text-foreground" value={activeAp} onChange={e => setApFilter(e.target.value)}>
             <option value="">All access points</option>
             {aps.map(ap => <option key={ap.id} value={ap.id}>{ap.label}</option>)}
           </select>
@@ -143,19 +143,19 @@ function Overview() {
         <h2 id="network-devices" className="text-xl font-bold">Observed devices</h2>
         <p className="text-sm">Counters are bytes, not rates. Unknown means the source did not report a value; 0 means it reported zero. Columns reflect distinct sources and must not be added together. “Observed” does not confirm current reachability.</p>
         <label className="flex flex-wrap items-center gap-2">Filter devices
-          <input className="border p-2" type="search" value={search} onChange={e => { setSearch(e.target.value); setDevicePage(0) }} placeholder="Name, MAC, or device type" />
+          <input className="rounded-md border bg-card p-2 text-foreground" type="search" value={search} onChange={e => { setSearch(e.target.value); setDevicePage(0) }} placeholder="Name, MAC, or device type" />
         </label>
         {filtered.length === 0 && <p>No matching devices.</p>}
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Device counter table">
-          <table className="w-full border-collapse text-left text-sm">
+        <div className="fastnet-panel max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Device counter table">
+          <table className="w-full min-w-[45rem] border-collapse text-left text-sm">
             <caption className="sr-only">Devices and traffic counters in bytes</caption>
-            <thead><tr>{["Device", "Type", "State", "Connected via", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2">{label}</th>)}</tr></thead>
+            <thead className="bg-muted"><tr>{["Device", "Type", "State", "Connected via", ...counterPairs.map(pair => pair[0])].map(label => <th key={label} scope="col" className="border p-2 text-foreground">{label}</th>)}</tr></thead>
             <tbody>
               {filtered.slice(page * 50, page * 50 + 50).map(node => <tr key={node.id}>
                 <th scope="row" className="border p-2 break-all">{node.label}</th>
-                <td className="border p-2">{node.kind}</td>
-                <td className="border p-2">{node.status}</td>
-                <td className="border p-2">{upstream.get(node.id) ?? "Unknown"}</td>
+                <td className="border p-2 text-foreground">{node.kind}</td>
+                <td className="border p-2 text-foreground">{node.status}</td>
+                <td className="border p-2 text-foreground">{upstream.get(node.id) ?? "Unknown"}</td>
                 {counterPairs.map(([label, first, second]) => <td key={label} className="border p-2 whitespace-nowrap">
                   <div>{label === "Interface RX / TX" ? "RX" : "Up"}: {counter(node[first])}</div>
                   <div>{label === "Interface RX / TX" ? "TX" : "Down"}: {counter(node[second])}</div>
@@ -182,5 +182,5 @@ function Overview() {
 }
 
 export default function NetworkPage() {
-  return <RequireAdmin><div className="min-h-screen bg-white text-black"><AdminHeader /><Overview /></div></RequireAdmin>
+  return <RequireAdmin><div className="min-h-screen bg-background text-foreground"><AdminHeader /><Overview /></div></RequireAdmin>
 }

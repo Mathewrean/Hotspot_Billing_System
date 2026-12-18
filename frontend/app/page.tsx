@@ -227,10 +227,10 @@ const pollPaymentStatus = async (txnId: string) => {
         <main className="site-container py-8 sm:py-12">
           <div className="mx-auto max-w-6xl">
             {/* Hero Section */}
-            <div className="mb-8 rounded-lg bg-sky-50 p-6 text-center shadow-sm">
-              <p className="section-kicker mb-3 text-sky-600">FastNet WiFi</p>
-              <h1 className="text-4xl font-bold tracking-tight text-black sm:text-6xl">Get connected, instantly.</h1>
-              <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600 sm:text-lg">
+            <div className="fastnet-panel mb-8 p-6 text-center">
+              <p className="section-kicker mb-3 text-primary">FastNet WiFi</p>
+              <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-6xl">Get connected, instantly.</h1>
+              <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
                 Choose your internet package and pay securely with M-Pesa. Fast, reliable, and affordable internet
                 access.
               </p>
@@ -238,18 +238,18 @@ const pollPaymentStatus = async (txnId: string) => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Payment Form */}
-              <Card className="border-0 bg-white shadow-sm">
+              <Card className="fastnet-panel">
                 <CardHeader className="px-6 pb-2 pt-6">
-                  <CardTitle className="flex text-black">
-                    <Zap className="mr-2 h-5 w-5 text-sky-600" />
+                  <CardTitle className="flex text-foreground">
+                    <Zap className="mr-2 h-5 w-5 text-primary" />
                     Quick Payment
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6 px-6 pb-6 pt-4">
                   {/* Phone Input */}
                   <div className="space-y-2">
-                    <Label htmlFor="phone" className="flex text-black">
-                      <Phone className="mr-2 h-4 w-4 text-sky-600" />
+                    <Label htmlFor="phone" className="flex text-foreground">
+                      <Phone className="mr-2 h-4 w-4 text-primary" />
                       M-Pesa Number
                     </Label>
                     <Input
@@ -265,8 +265,8 @@ const pollPaymentStatus = async (txnId: string) => {
 
                   {/* Package Selection */}
                   <div className="space-y-4">
-                    <Label className="flex text-black">
-                      <Package className="mr-2 h-4 w-4 text-sky-600" />
+                    <Label className="flex text-foreground">
+                      <Package className="mr-2 h-4 w-4 text-primary" />
                       Select Package
                     </Label>
                     <div className="grid grid-cols-2 gap-2">
@@ -285,7 +285,7 @@ const pollPaymentStatus = async (txnId: string) => {
                     >
                       {isLoading ? (
                         <>
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-foreground mr-2"></div>
                           Processing...
                         </>
                       ) : (
@@ -296,7 +296,7 @@ const pollPaymentStatus = async (txnId: string) => {
                       )}
                     </Button>
 
-                    <p className="text-sm text-slate-600">Okoa Internet is unavailable during the paid pilot.</p>
+                    <p className="text-sm text-muted-foreground">Okoa Internet is unavailable during the paid pilot.</p>
                   </div>
 
                   <StatusDisplay status={status} />

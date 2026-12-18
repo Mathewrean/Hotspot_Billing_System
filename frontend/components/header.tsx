@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Wifi, Menu, X, User, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { AuthModal } from "@/components/AuthModal"
 import { useUserAuth } from "@/hooks/use-user-auth"
 import Link from "next/link"
@@ -42,32 +43,33 @@ export function Header() {
   const isActive = (href: string) => pathname === href
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-card">
       <div className="site-container">
         <div className="flex min-h-14 items-center justify-between">
           {/* Brand */}
           <div className="flex items-center space-x-3">
             <Link href="/" className="flex items-center space-x-2">
-              <div className="flex h-9 w-9 items-center justify-center border-2 border-black bg-sky-600">
-                <Wifi className="h-5 w-5 text-white" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
+                <Wifi className="h-5 w-5 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-black">FastNet</h1>
-                <p className="text-xs text-sky-600 font-medium">WiFi billing</p>
+                <h1 className="text-lg font-bold text-foreground">FastNet</h1>
+                <p className="text-xs text-primary font-medium">WiFi billing</p>
               </div>
             </Link>
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-6">
+          <nav className="hidden md:flex items-center gap-4">
+            <ThemeToggle />
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 className={`px-4 py-2 text-sm font-medium transition-all ${
                   isActive(link.href)
-                    ? "text-sky-600"
-                    : "text-slate-600 hover:text-sky-600"
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-primary"
                 }`}
                 onClick={() => setIsMenuOpen(false)}
               >
@@ -79,7 +81,7 @@ export function Header() {
                 onClick={handleLogout}
                 variant="ghost"
                 size="sm"
-                className="h-auto rounded-none px-4 py-2 text-slate-600 hover:bg-sky-600 hover:text-white hover:shadow-[4px_4px_0_0_hsl(var(--sky-600))] transition-all"
+                className="h-auto rounded-none px-4 py-2 text-muted-foreground hover:bg-primary hover:text-primary-foreground hover:shadow-sm transition-all"
               >
                 <LogOut className="w-4 h-4 mr-2" />
                 Logout
@@ -87,7 +89,7 @@ export function Header() {
             ) : (
               <Link
                 href="/login"
-                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-sky-600"
+                className="px-4 py-2 text-sm font-semibold text-muted-foreground hover:text-primary"
               >
                 Login
               </Link>
@@ -95,11 +97,12 @@ export function Header() {
           </nav>
 
           {/* Mobile navigation toggle */}
-          <div className="flex items-center md:hidden">
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-none border-2 border-slate-200 text-slate-600"
+              className="rounded-none border-2 border-border text-muted-foreground"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
               {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -112,14 +115,14 @@ export function Header() {
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)} />
         )}
         {isMenuOpen && (
-          <div className="fixed inset-y-0 left-0 z-50 w-full sm:w-72 bg-white shadow-2xl transform transition-transform duration-300 translate-x-0 sm:translate-x-0 border-r border-slate-200">
-            <div className="p-6 border-b border-slate-200">
+          <div className="fixed inset-y-0 left-0 z-50 w-full sm:w-72 bg-card shadow-2xl transform transition-transform duration-300 translate-x-0 sm:translate-x-0 border-r border-border">
+            <div className="p-6 border-b border-border">
               <Link href="/" className="flex items-center space-x-2">
-                <div className="flex h-9 w-9 items-center justify-center border-2 border-black bg-sky-600">
-                  <Wifi className="h-5 w-5 text-white" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
+                  <Wifi className="h-5 w-5 text-primary-foreground" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold text-black">FastNet</h1>
+                  <h1 className="text-lg font-bold text-foreground">FastNet</h1>
                 </div>
               </Link>
             </div>
@@ -130,21 +133,21 @@ export function Header() {
                   href={link.href}
                   className={`block px-5 py-3 text-sm font-medium transition-all ${
                     isActive(link.href)
-                      ? "bg-sky-600 text-white shadow-[4px_4px_0_0_hsl(var(--sky-600))]"
-                      : "text-slate-600 hover:bg-sky-600/10 hover:text-sky-600"
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-sky-600/10 hover:text-primary"
                   }`}
                   onClick={() => setIsMenuOpen(false)}
                 >
                   {link.label}
                 </Link>
               ))}
-              <div className="pt-6 pb-4 border-t border-slate-200">
+              <div className="pt-6 pb-4 border-t border-border">
                 {isAuthenticated ? (
                   <Button
                     onClick={() => { handleLogout(); setIsMenuOpen(false) }}
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start rounded-none px-5 py-3 text-slate-600 hover:bg-sky-600 hover:text-white hover:shadow-[4px_4px_0_0_hsl(var(--sky-600))] transition-all"
+                    className="w-full justify-start rounded-none px-5 py-3 text-muted-foreground hover:bg-primary hover:text-primary-foreground hover:shadow-sm transition-all"
                   >
                     <LogOut className="w-4 h-4 mr-2" />
                     Logout
@@ -152,7 +155,7 @@ export function Header() {
                 ) : (
                   <Link
                     href="/login"
-                    className="block px-5 py-3 text-sm font-semibold text-slate-600 hover:text-sky-600"
+                    className="block px-5 py-3 text-sm font-semibold text-muted-foreground hover:text-primary"
                     onClick={() => setIsMenuOpen(false)}
                   >
                     Login
